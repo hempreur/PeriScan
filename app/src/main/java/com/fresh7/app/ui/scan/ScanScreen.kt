@@ -253,7 +253,7 @@ private fun CameraPane(vm: ScanViewModel, state: ScanUiState, autoDetect: Boolea
             val fw = size.width * frame.widthFraction
             val fh = size.height * frame.heightFraction
             val left = (size.width - fw) / 2
-            val top = (size.height - fh) / 2
+            val top = size.height * frame.centerYFraction - fh / 2
             drawRect(Color.Black.copy(alpha = 0.45f))
             drawRoundRect(Color.Transparent, Offset(left, top), Size(fw, fh), CornerRadius(24f, 24f), blendMode = BlendMode.Clear)
             drawRoundRect(

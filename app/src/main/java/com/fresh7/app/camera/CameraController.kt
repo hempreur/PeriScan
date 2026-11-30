@@ -27,7 +27,12 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /** Zone de cadrage, en fraction de la prévisualisation (centrée). */
-data class ScanFrame(val widthFraction: Float = 0.88f, val heightFraction: Float = 0.42f)
+data class ScanFrame(
+    val widthFraction: Float = 0.88f,
+    val heightFraction: Float = 0.34f,
+    /** Position verticale du centre du cadre (0 = haut, 1 = bas), au-dessus des commandes. */
+    val centerYFraction: Float = 0.38f,
+)
 
 /**
  * Pilote CameraX : caméra arrière uniquement, prévisualisation, capture haute qualité et
@@ -195,7 +200,11 @@ class CameraController(private val context: Context) {
             val frameW = (viewW * frame.widthFraction / scale * 1.08f).coerceAtMost(src.width.toFloat())
             val frameH = (viewH * frame.heightFraction / scale * 1.12f).coerceAtMost(src.height.toFloat())
             val left = ((src.width - frameW) / 2f).toInt().coerceIn(0, src.width - 1)
-            val top = ((src.height - frameH) / 2f).toInt().coerceIn(0, src.height - 1)
+            // Partie visible de l'image (remplir et centrer), puis centre du cadre dans cette partie.
+            val visibleH = viewH / scale
+            val visibleTop = (src.height - visibleH) / 2f
+            val centerY = visibleTop + visibleH * frame.centerYFraction
+            val top = (centerY - frameH / 2f).toInt().coerceIn(0, src.height - 1)
             val w = frameW.toInt().coerceIn(1, src.width - left)
             val h = frameH.toInt().coerceIn(1, src.height - top)
             return Bitmap.createBitmap(src, left, top, w, h)

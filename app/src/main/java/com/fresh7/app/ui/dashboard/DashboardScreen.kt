@@ -168,7 +168,7 @@ fun DashboardScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile("Dépassées", s.expired.toString(), Fresh7Colors.Red, Modifier.weight(1f))
                         StatTile("Aujourd'hui", s.today.toString(), Fresh7Colors.Yellow, Modifier.weight(1f))
-                        StatTile("Proches ≤${state.nearDays} j", s.soon.toString(), Fresh7Colors.Orange, Modifier.weight(1f))
+                        StatTile("Proches", s.soon.toString(), Fresh7Colors.Orange, Modifier.weight(1f))
                     }
                 }
             }
