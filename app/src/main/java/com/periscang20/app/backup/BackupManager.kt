@@ -184,7 +184,7 @@ class BackupManager(
         } catch (e: Exception) {
             return BackupPreview(
                 BackupFile(SCHEMA_VERSION, exportedAt = "", inventories = emptyList()),
-                errors + "Fichier illisible : ${e.message?.take(160)}", warnings, 0, 0, 0, emptySet(), extractedDir,
+                errors + "Fichier illisible : ${e.message?.take(160)}", warnings, 0, 0, 0, 0, emptySet(), extractedDir,
             )
         }
         errors += validate(file, photoEntries, warnings)
