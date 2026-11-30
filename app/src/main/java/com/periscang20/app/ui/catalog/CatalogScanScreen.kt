@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.periscang20.app.domain.model.DateType
+import com.periscang20.app.ocr.LabelAnalyzer
 import com.periscang20.app.ui.common.AppTopBar
 import com.periscang20.app.ui.common.BigButton
 import com.periscang20.app.ui.common.ConfirmDialog
@@ -225,6 +226,17 @@ private fun CatalogValidation(vm: CatalogScanViewModel, s: CatalogScanState) {
             keyboardActions = KeyboardActions(onNext = { vm.checkDuplicates(); focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
             modifier = w,
         )
+        val otherNames = s.nameCandidates.filter { LabelAnalyzer.normalize(it).trim() != LabelAnalyzer.normalize(d.name).trim() }
+        if (otherNames.isNotEmpty()) {
+            Column(w) {
+                Text("Autres lignes lues (touchez pour utiliser comme nom) :", style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    otherNames.forEach { n ->
+                        androidx.compose.material3.AssistChip(onClick = { vm.setName(n); vm.checkDuplicates() }, label = { Text(n, maxLines = 1) })
+                    }
+                }
+            }
+        }
         OutlinedTextField(
             value = d.shelf,
             onValueChange = vm::setShelf,

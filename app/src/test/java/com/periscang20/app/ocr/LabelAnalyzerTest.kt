@@ -123,4 +123,42 @@ class LabelAnalyzerTest {
         assertNull(a.proposed)
         assertTrue(a.candidates.isEmpty())
     }
+
+    @Test
+    fun departmentHeader_isNeverTheName() {
+        val a = analyzer.analyze("POISSONNERIE\nTruite marinée x4 240 g\n12,90 €/kg\nA consommer jusqu'au : 05/12/2026")
+        assertEquals("Truite marinée x4", a.productName)
+        assertTrue(a.nameCandidates.none { it.contains("POISSONNERIE") })
+    }
+
+    @Test
+    fun weightInNameLine_isRemovedNotRejected() {
+        assertEquals("Beurre doux", analyzer.analyze("Beurre doux 250 g\nDLC 10/12/2026").productName)
+    }
+
+    @Test
+    fun regulatoryMentionAfterName_isCut() {
+        assertEquals("Filet de poulet", analyzer.analyze("Filet de poulet Poids net 450 g\nDLC 04/12/2026").productName)
+    }
+
+    @Test
+    fun shelvesOfTheBase_areExcluded() {
+        val withShelves = LabelAnalyzer({ today }, { listOf("Frais Libre service 3") })
+        val a = withShelves.analyze("FRAIS LIBRE SERVICE 3\nTaboulé oriental\nDLC 06/12/2026")
+        assertEquals("Taboulé oriental", a.productName)
+    }
+
+    @Test
+    fun otherLines_areOfferedAsCandidates() {
+        val a = analyzer.analyze("Truite mad x4\nFilière qualité\nDLC 05/12/2026")
+        assertEquals("Truite mad x4", a.productName)
+        assertTrue(a.nameCandidates.contains("Filière qualité"))
+    }
+
+    @Test
+    fun largestLine_isPreferredWhenHeightsAreKnown() {
+        val text = "Filière qualité\nTruite mad x4\nDLC 05/12/2026"
+        val a = analyzer.analyze(text, listOf(20, 48, 22))
+        assertEquals("Truite mad x4", a.productName)
+    }
 }

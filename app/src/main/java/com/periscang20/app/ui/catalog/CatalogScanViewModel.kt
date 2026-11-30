@@ -39,6 +39,8 @@ data class CatalogScanState(
     val draft: CatalogDraft = CatalogDraft(),
     /** Fiches existantes très proches (doublon probable). */
     val duplicates: List<CatalogMatch> = emptyList(),
+    /** Lignes de l'étiquette pouvant être le nom (choix en un geste). */
+    val nameCandidates: List<String> = emptyList(),
     val sessionCount: Int = 0,
     val saving: Boolean = false,
     val errorText: String? = null,
@@ -50,7 +52,9 @@ data class CatalogScanState(
  * toutes les étiquettes d'un même rayon. Les doublons probables sont signalés.
  */
 class CatalogScanViewModel(private val c: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
-    private val analyzer = LabelAnalyzer { c.today.value }
+    /** Rayons de la base produits : jamais pris pour un nom de produit. */
+    @Volatile private var knownShelves: List<String> = emptyList()
+    private val analyzer = LabelAnalyzer({ c.today.value }, { knownShelves })
     private val _state = MutableStateFlow(restore())
     val state: StateFlow<CatalogScanState> = _state.asStateFlow()
 
@@ -64,6 +68,7 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
     private var currentShelf: String = handle.get<String>(KEY_CURRENT_SHELF).orEmpty()
 
     init {
+        viewModelScope.launch { c.catalog.observeShelves().collect { knownShelves = it } }
         if (!handle.contains(KEY_CURRENT_SHELF)) {
             viewModelScope.launch { currentShelf = c.settings.current().lastShelf; handle[KEY_CURRENT_SHELF] = currentShelf }
         }
@@ -74,13 +79,14 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
         _state.update { it.copy(phase = ScanPhase.PROCESSING) }
         viewModelScope.launch {
             var warning: String? = null
+            var heights: List<Int>? = null
             val text = try {
-                withContext(Dispatchers.Default) { c.textRecognizer.recognize(bitmap) }
+                withContext(Dispatchers.Default) { c.textRecognizer.recognizeDetailed(bitmap) }.also { heights = it.lineHeights }.text
             } catch (e: Exception) {
                 warning = "La reconnaissance du texte a échoué : saisissez le nom du produit."
                 ""
             }
-            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text) }
+            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text, heights) }
             val photo = if (c.settings.current().savePhotos) {
                 try {
                     c.photoStore.save(ScanViewModel.CATALOG_PHOTO_FOLDER, bitmap)
@@ -99,7 +105,9 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 nameDetected = name.isNotEmpty(),
             )
             val dups = if (name.isNotEmpty() || analysis.hasText) c.catalog.similarTo(name, analysis.ocrText) else emptyList()
-            _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning) }
+            _state.update {
+                it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning, nameCandidates = analysis.nameCandidates)
+            }
             persist()
         }
     }

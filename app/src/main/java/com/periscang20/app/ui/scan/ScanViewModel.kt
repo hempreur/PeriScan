@@ -84,7 +84,9 @@ sealed interface ScanEvent {
 
 class ScanViewModel(private val c: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
     val inventoryId: String = checkNotNull(handle[Routes.ARG_INVENTORY])
-    private val analyzer = LabelAnalyzer { c.today.value }
+    /** Rayons de la base produits : jamais pris pour un nom de produit. */
+    @Volatile private var knownShelves: List<String> = emptyList()
+    private val analyzer = LabelAnalyzer({ c.today.value }, { knownShelves })
 
     private val _state = MutableStateFlow(restore())
     val state: StateFlow<ScanUiState> = _state.asStateFlow()
@@ -104,6 +106,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     private var autoArmed = true
 
     init {
+        viewModelScope.launch { c.catalog.observeShelves().collect { knownShelves = it } }
         viewModelScope.launch {
             c.inventories.observe(inventoryId).collect { inv ->
                 _state.update { it.copy(inventory = inv, nextScanOrder = (inv?.lastScanOrder ?: 0) + 1) }
@@ -136,13 +139,14 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         setPhase(ScanPhase.PROCESSING)
         viewModelScope.launch {
             var warning: String? = null
+            var heights: List<Int>? = null
             val text = try {
-                withContext(Dispatchers.Default) { c.textRecognizer.recognize(bitmap) }
+                withContext(Dispatchers.Default) { c.textRecognizer.recognizeDetailed(bitmap) }.also { heights = it.lineHeights }.text
             } catch (e: Exception) {
                 warning = "La reconnaissance du texte a échoué. Saisissez les informations manuellement."
                 ""
             }
-            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text) }
+            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text, heights) }
             var photo: String? = null
             if (settings.value.savePhotos) {
                 photo = try {

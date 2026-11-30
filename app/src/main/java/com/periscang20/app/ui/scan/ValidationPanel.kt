@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.periscang20.app.domain.model.DateType
+import com.periscang20.app.ocr.LabelAnalyzer
 import com.periscang20.app.ui.common.BigButton
 import com.periscang20.app.ui.common.ConfirmDialog
 import com.periscang20.app.ui.common.DateChooserDialog
@@ -167,6 +168,17 @@ fun ValidationPanel(
                         Checkbox(checked = d.addToCatalog, onCheckedChange = vm::setAddToCatalog)
                         Text("Ajouter ce produit à la base", modifier = Modifier.weight(1f))
                     }
+                }
+            }
+        }
+
+        val otherNames = analysis?.nameCandidates.orEmpty()
+            .filter { LabelAnalyzer.normalize(it).trim() != LabelAnalyzer.normalize(d.name).trim() }
+        if (otherNames.isNotEmpty()) {
+            Column(w) {
+                Text("Autres lignes lues (touchez pour utiliser comme nom) :", style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    otherNames.forEach { n -> AssistChip(onClick = { vm.setName(n) }, label = { Text(n, maxLines = 1) }) }
                 }
             }
         }

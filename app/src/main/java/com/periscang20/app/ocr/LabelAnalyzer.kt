@@ -21,6 +21,8 @@ data class LabelAnalysis(
     val ocrText: String,
     /** Nom probable du produit (ligne de l'étiquette), ou null si rien de fiable. */
     val productName: String?,
+    /** Autres lignes pouvant être le nom (choix en un geste), la meilleure en premier. */
+    val nameCandidates: List<String> = emptyList(),
     /** Toutes les dates valides trouvées, dans l'ordre de lecture. */
     val candidates: List<DateCandidate>,
     /** DLC/DDM proposée, uniquement si un mot-clé l'identifie sans ambiguïté. */
@@ -47,9 +49,13 @@ data class LabelAnalysis(
  *  - les confusions OCR classiques (O/0, I/1, S/5, B/8…) sont corrigées uniquement
  *    à l'intérieur des fragments ayant la forme d'une date.
  */
-class LabelAnalyzer(private val todayProvider: () -> LocalDate = { LocalDate.now() }) {
+class LabelAnalyzer(
+    private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    /** Noms à ne jamais prendre pour un nom de produit (ex. rayons de la base produits). */
+    private val excludedNames: () -> Collection<String> = { emptyList() },
+) {
 
-    fun analyze(rawText: String): LabelAnalysis {
+    fun analyze(rawText: String, lineHeights: List<Int>? = null): LabelAnalysis {
         val text = rawText.replace("\r", "")
         val lines = text.split('\n').map { it.trim() }
         val candidates = mutableListOf<DateCandidate>()
@@ -95,6 +101,7 @@ class LabelAnalyzer(private val todayProvider: () -> LocalDate = { LocalDate.now
             }
         }
 
+        val names = extractNames(lines, dateLines, lineHeights?.takeIf { it.size == lines.size })
         val dlcDates = candidates.filter { it.type == DateType.DLC }.distinctBy { it.date }
         val ddmDates = candidates.filter { it.type == DateType.DDM }.distinctBy { it.date }
         val unknown = candidates.filter { it.type == DateType.UNKNOWN }.distinctBy { it.date }
@@ -113,7 +120,8 @@ class LabelAnalyzer(private val todayProvider: () -> LocalDate = { LocalDate.now
 
         return LabelAnalysis(
             ocrText = text.trim(),
-            productName = extractName(lines, dateLines),
+            productName = names.firstOrNull(),
+            nameCandidates = names,
             candidates = candidates,
             proposed = proposed,
             ambiguous = ambiguous,
@@ -227,24 +235,46 @@ class LabelAnalyzer(private val todayProvider: () -> LocalDate = { LocalDate.now
 
     // ------------------------------------------------------------------ Nom
 
-    private fun extractName(lines: List<String>, dateLines: Set<Int>): String? {
-        var best: String? = null
-        var bestScore = 0.0
+    /**
+     * Lignes pouvant être le nom du produit, de la plus probable à la moins probable.
+     *  - les poids, prix et contenances sont retirés de la ligne (et non plus éliminatoires) ;
+     *  - une ligne commençant par une mention réglementaire (lot, DLC, poids net…) est ignorée,
+     *    une mention placée après le nom est coupée ;
+     *  - les intitulés de rayon (poissonnerie, boucherie…) et les rayons de la base sont exclus ;
+     *  - les lignes de plusieurs mots sont favorisées ; la casse n'avantage plus les titres.
+     */
+    private fun extractNames(lines: List<String>, dateLines: Set<Int>, heights: List<Int>?): List<String> {
+        // Hauteur de référence : médiane des lignes de texte (la police du nom est souvent plus grande).
+        val refHeight = heights?.filter { it > 0 }?.sorted()?.let { if (it.isEmpty()) null else it[it.size / 2] }
+        val excluded = excludedNames().map { normalize(it).trim() }.filter { it.isNotEmpty() }.toSet()
+        val scored = mutableListOf<Pair<String, Double>>()
         lines.forEachIndexed { i, line ->
             if (i in dateLines) return@forEachIndexed
-            val cleaned = line.trim().trim('-', '*', '.', ':', '|', '_', '•').trim()
+            var cleaned = line.replace(Regex("\\s+"), " ").trim()
+            // Coupe la ligne avant une éventuelle mention réglementaire placée après le nom.
+            NAME_EXCLUDE.find(normalize(cleaned))?.let { m ->
+                if (m.range.first < 4) return@forEachIndexed
+                cleaned = cleaned.substring(0, m.range.first.coerceAtMost(cleaned.length))
+            }
+            cleaned = cleaned.replace(WEIGHT_PRICE, " ").replace(Regex("\\s+"), " ")
+                .trim().trim('-', '*', '.', ':', '|', '_', '•', ',', '/', '(', ')').trim()
             if (cleaned.length < 3) return@forEachIndexed
-            val norm = normalize(cleaned)
-            if (NAME_EXCLUDE.containsMatchIn(norm)) return@forEachIndexed
-            if (PRICE_OR_WEIGHT.containsMatchIn(norm)) return@forEachIndexed
+            val norm = normalize(cleaned).trim()
+            if (DEPARTMENT.matches(norm) || norm in excluded) return@forEachIndexed
             val letters = cleaned.count { it.isLetter() }
             val digitsCount = cleaned.count { it.isDigit() }
             if (letters < 3 || digitsCount > letters / 2) return@forEachIndexed
+            val words = cleaned.split(' ').count { w -> w.count { it.isLetter() } >= 2 }
             val upperRatio = cleaned.count { it.isUpperCase() }.toDouble() / letters
-            val score = letters.coerceAtMost(30) + upperRatio * 8 - i * 1.5
-            if (score > bestScore) { bestScore = score; best = cleaned }
+            val sizeBonus = if (heights != null && refHeight != null && refHeight > 0) {
+                ((heights[i].toDouble() / refHeight - 1.0) * 10.0).coerceIn(-4.0, 10.0)
+            } else 0.0
+            val score = letters.coerceAtMost(24) * 0.5 + (if (words >= 2) 6.0 else -4.0) + upperRatio * 2 - i * 3.0 + sizeBonus
+            scored += cleaned to score
         }
-        return best?.replace(Regex("\\s+"), " ")
+        return scored.sortedByDescending { it.second }.map { it.first }
+            .distinctBy { normalize(it).trim() }
+            .take(5)
     }
 
     companion object {
@@ -317,7 +347,20 @@ class LabelAnalyzer(private val todayProvider: () -> LocalDate = { LocalDate.now
                 "fabrique|emballe|conditionne|origine|valeurs?|energetique|kcal|kj|tel|www|http|code|ean|eur|" +
                 "date|exp|best before|use by)\\b|€",
         )
-        private val PRICE_OR_WEIGHT = Regex("[0-9]+\\s?(kg|g|ml|cl|l|%)\\b|[0-9]+[,.][0-9]{2}")
+        /** Poids, contenances et prix à retirer d'une ligne de nom (« 240 g », « 12,90 €/kg »…). */
+        private val WEIGHT_PRICE = Regex(
+            "\\b[0-9]+(?:[,.][0-9]+)?\\s?(?:kg|g|gr|grs|ml|cl|l|%)(?![a-zA-Z])|[0-9]+[,.][0-9]{2}\\s?(?:€|eur)?(?:\\s?/\\s?kg)?|€\\s?(?:/\\s?kg)?",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** Intitulés de rayon / d'enseigne imprimés sur les étiquettes, jamais pris pour un nom. */
+        private val DEPARTMENT = Regex(
+            "(?:rayon )?(?:poissonnerie|poisson(?:s)?|maree|maree fraiche|boucherie|charcuterie|cremerie|fromagerie|" +
+                "fromage a la coupe|traiteur|boulangerie|patisserie|viennoiserie|fruits? et legumes|primeur|volaille(?:s)?|" +
+                "surgele(?:s)?|frais|produits? frais|libre service|libre-service|ls|epicerie|rotisserie|snacking|" +
+                "g ?20|supermarche|magasin|rayon frais|coupe|stand)(?: (?:ls|libre service|libre-service|traditionnelle?|" +
+                "a la coupe|coupe|frais|fraiche))?",
+        )
 
         fun stripAccents(s: String): String =
             Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
