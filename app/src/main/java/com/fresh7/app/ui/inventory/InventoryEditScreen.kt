@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,17 +78,14 @@ fun InventoryEditScreen(onDone: () -> Unit) {
             Text("PÉRIODE DE GESTION", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = w)
             Row(w, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { picker = "start" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                    Icon(Icons.Filled.CalendarMonth, null)
-                    Column(Modifier.padding(start = 8.dp)) {
-                        Text("Début", style = MaterialTheme.typography.labelSmall)
-                        Text(Formats.date(s.start), fontWeight = FontWeight.Bold)
+X, style = MaterialTheme.typography.labelSmall)
+                        Text(Formats.date(s.start), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 OutlinedButton(onClick = { picker = "end" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                    Icon(Icons.Filled.CalendarMonth, null)
-                    Column(Modifier.padding(start = 8.dp)) {
+                    Column {
                         Text("Fin", style = MaterialTheme.typography.labelSmall)
-                        Text(Formats.date(s.end), fontWeight = FontWeight.Bold)
+                        Text(Formats.date(s.end), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }

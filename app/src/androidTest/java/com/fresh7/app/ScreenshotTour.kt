@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasClickAction
@@ -120,6 +121,7 @@ class ScreenshotTour {
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("SCANNER UN PRODUIT")
+        rule.onNode(hasScrollAction()).performScrollToIndex(0)
         rule.onNodeWithContentDescription("Paramètres").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Paramètres")
         shot("09_parametres")
