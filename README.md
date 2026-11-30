@@ -14,9 +14,13 @@ Chaque commit poussé sur `main` est compilé automatiquement par GitHub Actions
 
 ## Fonctionnement en deux temps
 
-1. **Constituer la base produits** : depuis le tableau de bord, touchez « CONSTITUER LA BASE », puis passez dans les rayons et scannez une fois l'étiquette de chaque produit périssable. Chaque étiquette devient une fiche (nom, rayon, type de date, texte de l'étiquette, photo). Le rayon saisi est repris automatiquement pour enchaîner les étiquettes d'un même rayon. Les doublons probables sont signalés, et vous pouvez alors ignorer l'étiquette, mettre à jour la fiche existante ou en créer une nouvelle.
-2. **Gérer les DLC** : créez un inventaire, puis scannez les produits. Un produit de la base est reconnu automatiquement, même avec une nouvelle date ou quelques erreurs de lecture : son nom et son rayon sont repris, et un pourcentage de ressemblance s'affiche. Vous pouvez aussi choisir le produit dans la base par recherche.
-3. **Compléter la base à tout moment** : un produit non reconnu peut être ajouté à la base au moment de son enregistrement (case cochée par défaut, désactivable dans les paramètres). Le bouton « AJOUTER DES ÉTIQUETTES » et l'écran « Base produits » permettent de compléter, corriger ou supprimer des fiches, et d'exporter la base en CSV.
+Les étiquettes scannées sont les **étiquettes de prix en rayon** (étiquettes de gondole). La caméra n'en retient que 4 informations : le **nom**, le **prix** (et le prix au kilo ou au litre s'il est imprimé), le **code-barres**, lu par ML Kit Barcode hors connexion ou à défaut le numéro EAN imprimé, et le **code d'identification** s'il est présent (« Réf. », « Code », « Art. »…). Aucune date n'est lue sur ces étiquettes.
+
+1. **Constituer la base produits** : depuis le tableau de bord, touchez « CONSTITUER LA BASE », puis scannez une fois l'étiquette de prix de chaque produit périssable. Chaque fiche contient le nom, le prix, le code-barres, le code et le rayon. Le rayon est repris d'une étiquette à l'autre. Un code-barres déjà présent est signalé : vous pouvez alors ignorer l'étiquette ou mettre la fiche à jour.
+2. **Contrôler les DLC** : créez un inventaire, puis scannez l'étiquette de prix devant le produit. Le produit est reconnu exactement par son code-barres (ou son code), à défaut par la ressemblance du texte. Vous indiquez ensuite la DLC lue sur les emballages, avec les boutons des jours de la période, le calendrier ou « Reprendre la dernière DLC ». Le prix relevé met à jour la fiche.
+3. **Compléter la base à tout moment** : un produit inconnu peut être ajouté à la base au moment de son contrôle.
+
+La détection automatique déclenche la capture dès que le même code-barres est lu deux fois de suite.
 
 ## Fonctionnalités
 
