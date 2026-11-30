@@ -166,9 +166,9 @@ fun DashboardScreen(
                         StatTile("DLC différentes", s.distinctDates.toString(), Fresh7Colors.Grey, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile("DLC dépassées", s.expired.toString(), Fresh7Colors.Red, Modifier.weight(1f))
+                        StatTile("Dépassées", s.expired.toString(), Fresh7Colors.Red, Modifier.weight(1f))
                         StatTile("Aujourd'hui", s.today.toString(), Fresh7Colors.Yellow, Modifier.weight(1f))
-                        StatTile("DLC proches (≤ ${state.nearDays} j)", s.soon.toString(), Fresh7Colors.Orange, Modifier.weight(1f))
+                        StatTile("Proches ≤${state.nearDays} j", s.soon.toString(), Fresh7Colors.Orange, Modifier.weight(1f))
                     }
                 }
             }

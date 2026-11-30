@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fresh7.app.domain.model.DateType
@@ -110,7 +112,7 @@ class ScreenshotTour {
         rule.onNodeWithText("HISTORIQUE DES INVENTAIRES").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Historique des inventaires")
         shot("07_historique")
-        rule.onNodeWithText("Nouvel inventaire").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Nouvel inventaire"))).performSemanticsAction(SemanticsActions.OnClick)
         waitText("CRÉER L'INVENTAIRE")
         shot("08_nouvel_inventaire")
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)

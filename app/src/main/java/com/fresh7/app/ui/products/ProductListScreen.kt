@@ -106,7 +106,7 @@ fun ProductListScreen(
     Scaffold(
         topBar = {
             Fresh7TopBar(
-                title = "Liste des produits",
+                title = "Produits",
                 subtitle = inv?.let { "${it.name} · ${Formats.productsLower(s.totalCount)}" },
                 onBack = onBack,
                 actions = {

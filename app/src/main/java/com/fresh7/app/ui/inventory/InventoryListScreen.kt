@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Unarchive
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -92,9 +92,9 @@ fun InventoryListScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth().widthIn(max = 640.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { showArchived = false }, label = { Text("En cours / terminés (${s.current.size})") },
+                    FilterChip(selected = !showArchived, onClick = { showArchived = false }, label = { Text("Inventaires (${s.current.size})", maxLines = 1) },
                         leadingIcon = { Icon(Icons.Filled.History, null) })
-                    AssistChip(onClick = { showArchived = true }, label = { Text("Archivés (${s.archived.size})") },
+                    FilterChip(selected = showArchived, onClick = { showArchived = true }, label = { Text("Archivés (${s.archived.size})", maxLines = 1) },
                         leadingIcon = { Icon(Icons.Filled.Archive, null) })
                 }
             }

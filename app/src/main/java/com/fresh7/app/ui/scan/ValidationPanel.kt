@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -86,16 +88,14 @@ fun ValidationPanel(
     ) {
         Row(w, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("VALIDATION DU PRODUIT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text("VALIDATION", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Text(
                     "Scan n°${state.nextScanOrder} · ${Formats.dateTime(d.scannedAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = vm::cancelDraft) {
-                Icon(Icons.Filled.Refresh, null); Spacer(Modifier.width(4.dp)); Text("Recommencer")
-            }
+            IconButton(onClick = vm::cancelDraft) { Icon(Icons.Filled.Refresh, "Recommencer le scan") }
         }
 
         state.errorText?.let { Column(w) { WarningBanner(it, color = MaterialTheme.colorScheme.error) } }
@@ -187,16 +187,14 @@ fun ValidationPanel(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                        Icon(Icons.Filled.CalendarMonth, null); Spacer(Modifier.width(6.dp)); Text("Calendrier")
+                if (reuseLastDlcEnabled && last != null) {
+                    Button(onClick = vm::reuseLastDlc, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Icon(Icons.Filled.History, null); Spacer(Modifier.width(8.dp))
+                        Text("REPRENDRE LA DERNIÈRE DLC · ${Formats.date(last.expiryDate)}", fontWeight = FontWeight.Bold)
                     }
-                    if (reuseLastDlcEnabled && last != null) {
-                        OutlinedButton(onClick = vm::reuseLastDlc, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
-                            Icon(Icons.Filled.History, null); Spacer(Modifier.width(6.dp))
-                            Text("REPRENDRE LA DERNIÈRE DLC\n${Formats.date(last.expiryDate)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                }
+                OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Icon(Icons.Filled.CalendarMonth, null); Spacer(Modifier.width(6.dp)); Text("Choisir dans le calendrier")
                 }
 
                 Text("Type de date", style = MaterialTheme.typography.labelMedium)

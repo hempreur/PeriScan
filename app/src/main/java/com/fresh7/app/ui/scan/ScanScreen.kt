@@ -303,6 +303,10 @@ private fun CameraPane(vm: ScanViewModel, state: ScanUiState, autoDetect: Boolea
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text(
+                "${state.sessionCount} enregistré(s) · prochain scan n°${state.nextScanOrder}",
+                color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(
                     selected = autoDetect,
@@ -310,10 +314,6 @@ private fun CameraPane(vm: ScanViewModel, state: ScanUiState, autoDetect: Boolea
                     label = { Text("Détection auto", color = Color.White) },
                     leadingIcon = { Icon(Icons.Filled.AutoMode, null, tint = Color.White) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Fresh7Colors.FreshGreen),
-                )
-                Text(
-                    "${state.sessionCount} enregistré(s) · prochain n°${state.nextScanOrder}",
-                    color = Color.White, style = MaterialTheme.typography.labelMedium,
                 )
             }
             Row(
