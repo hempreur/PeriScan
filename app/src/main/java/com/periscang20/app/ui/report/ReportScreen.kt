@@ -121,7 +121,7 @@ fun ReportScreen(onBack: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = { savePdf.launch(vm.suggestedName()) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Download, null); Text("  Enregistrer", maxLines = 1)
+                            Icon(Icons.Filled.Download, null); Text("  PDF", maxLines = 1)
                         }
                         FilledTonalButton(onClick = { saveCsv.launch(vm.csvName()) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.TableChart, null); Text("  CSV", maxLines = 1)

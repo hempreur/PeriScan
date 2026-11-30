@@ -1,5 +1,7 @@
 # PeriScanG20 – Scan et gestion des produits périssables
 
+Aux couleurs de l'enseigne G20 : rouge #ED1C24 et vert #00A651. Le logo G20, marque déposée, n'est pas reproduit.
+
 Application Android native (Kotlin, Jetpack Compose, Material 3) qui sert à scanner les étiquettes des produits périssables, à enregistrer leur DLC et à contrôler les dates de péremption par inventaire. Elle fonctionne entièrement hors connexion : il n'y a ni compte, ni serveur, ni abonnement, et les données restent sur le téléphone.
 
 ## Télécharger l'APK de test
@@ -9,6 +11,12 @@ Chaque commit poussé sur `main` est compilé automatiquement par GitHub Actions
 - **APK debug** : page [Releases → `debug-latest`](../../releases/tag/debug-latest), fichier `PeriScanG20-debug.apk`.
 - Sur le téléphone : ouvrez le fichier, puis autorisez l'installation depuis cette source si Android le demande.
 - L'APK debug a l'identifiant `com.periscang20.app.debug`. Il peut donc cohabiter avec une future version release.
+
+## Fonctionnement en deux temps
+
+1. **Constituer la base produits** : depuis le tableau de bord, touchez « CONSTITUER LA BASE », puis passez dans les rayons et scannez une fois l'étiquette de chaque produit périssable. Chaque étiquette devient une fiche (nom, rayon, type de date, texte de l'étiquette, photo). Le rayon saisi est repris automatiquement pour enchaîner les étiquettes d'un même rayon. Les doublons probables sont signalés, et vous pouvez alors ignorer l'étiquette, mettre à jour la fiche existante ou en créer une nouvelle.
+2. **Gérer les DLC** : créez un inventaire, puis scannez les produits. Un produit de la base est reconnu automatiquement, même avec une nouvelle date ou quelques erreurs de lecture : son nom et son rayon sont repris, et un pourcentage de ressemblance s'affiche. Vous pouvez aussi choisir le produit dans la base par recherche.
+3. **Compléter la base à tout moment** : un produit non reconnu peut être ajouté à la base au moment de son enregistrement (case cochée par défaut, désactivable dans les paramètres). Le bouton « AJOUTER DES ÉTIQUETTES » et l'écran « Base produits » permettent de compléter, corriger ou supprimer des fiches, et d'exporter la base en CSV.
 
 ## Fonctionnalités
 
@@ -25,6 +33,7 @@ Chaque commit poussé sur `main` est compilé automatiquement par GitHub Actions
 | États | Rouge : dépassée. Jaune : aujourd'hui. Orange : proche (nombre de jours réglable, 2 par défaut). Vert : éloignée. Recalculés selon la date du téléphone à chaque ouverture |
 | PDF | Format A4, logo, résumé, nombre de produits par DLC, tableau trié à lignes alternées et couleurs d'état. En-têtes répétés, aucune ligne coupée entre deux pages, « Page x / N ». Aperçu intégré, partage, e-mail, impression, ouverture, enregistrement |
 | Sauvegarde | Fichier ZIP contenant `backup.json` (schéma versionné), `checksum.txt` (SHA-256) et les photos. Vérification complète avant l'import, fusion ou remplacement après confirmation, import dans une seule transaction. Export CSV pour Excel (UTF-8 avec BOM, séparateur `;`) |
+| Base produits | Fiches par rayon, recherche, reconnaissance floue tolérante aux erreurs OCR, détection des doublons, rattachement des scans (nombre de contrôles par fiche), export CSV. Suppression d'une fiche sans effet sur les contrôles déjà enregistrés |
 | Paramètres | Nom du service, nombre de jours pour une DLC proche, mode rapide, détection automatique, photos, dernière DLC, thème, grands caractères, sauvegardes, version |
 
 ## Ouvrir et compiler le projet
@@ -86,6 +95,7 @@ L'architecture suit le modèle MVVM : les écrans Compose observent des `StateFl
 | 6, 7 | `DomainTest` (exemple exact du §10) et `RepositoryTest` |
 | 8, 9 | `LabelAnalyzerTest` (14 cas : formats, mots-clés, ambiguïtés, lots, dates invalides) |
 | 14 | `DomainTest` (pagination) et `PdfAndOcrInstrumentedTest` (PDF réel de plus de 4 pages, sur émulateur) |
+| Base produits | `CatalogMatcherTest` (reconnaissance, erreurs OCR, doublons) et `CatalogRepositoryTest` (constitution, ajout pendant la gestion, suppression, sauvegarde) |
 | 15 | `BackupTest` (aller-retour complet, fusion sans doublon, remplacement, somme de contrôle, validation) |
 | OCR réel | `PdfAndOcrInstrumentedTest.realOcr_readsDlcFromRenderedLabel` (ML Kit sur une étiquette dessinée) |
 
