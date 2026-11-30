@@ -8,7 +8,9 @@ import com.periscang20.app.AppContainer
 import com.periscang20.app.domain.model.CatalogItem
 import com.periscang20.app.domain.model.DateType
 import com.periscang20.app.ocr.CatalogMatch
-import com.periscang20.app.ocr.LabelAnalyzer
+import com.periscang20.app.ocr.ShelfLabelAnalyzer
+import com.periscang20.app.ui.common.Prices
+import kotlinx.coroutines.flow.map
 import com.periscang20.app.ui.scan.ScanPhase
 import com.periscang20.app.ui.scan.ScanViewModel
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,10 @@ data class CatalogDraft(
     val dateType: DateType = DateType.DLC,
     val photoPath: String? = null,
     val nameDetected: Boolean = false,
+    val barcode: String = "",
+    val internalCode: String = "",
+    val priceText: String = "",
+    val unitPrice: String? = null,
 )
 
 data class CatalogScanState(
@@ -44,6 +50,7 @@ data class CatalogScanState(
     val sessionCount: Int = 0,
     val saving: Boolean = false,
     val errorText: String? = null,
+    val liveCode: String? = null,
 )
 
 /**
@@ -54,7 +61,7 @@ data class CatalogScanState(
 class CatalogScanViewModel(private val c: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
     /** Rayons de la base produits : jamais pris pour un nom de produit. */
     @Volatile private var knownShelves: List<String> = emptyList()
-    private val analyzer = LabelAnalyzer({ c.today.value }, { knownShelves })
+    private val analyzer = ShelfLabelAnalyzer { knownShelves }
     private val _state = MutableStateFlow(restore())
     val state: StateFlow<CatalogScanState> = _state.asStateFlow()
 
@@ -86,7 +93,8 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 warning = "La reconnaissance du texte a échoué : saisissez le nom du produit."
                 ""
             }
-            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text, heights) }
+            val codes = try { c.barcodeEngine.scan(bitmap) } catch (e: Exception) { emptyList() }
+            val label = withContext(Dispatchers.Default) { analyzer.analyze(text, heights, codes) }
             val photo = if (c.settings.current().savePhotos) {
                 try {
                     c.photoStore.save(ScanViewModel.CATALOG_PHOTO_FOLDER, bitmap)
@@ -94,22 +102,52 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                     warning = "Photo non enregistrée : ${e.message}"; null
                 }
             } else null
-            if (!analysis.hasText && warning == null) warning = "Aucun texte reconnu. Recommencez ou saisissez le nom."
-            val name = analysis.productName.orEmpty()
+            if (!label.hasText && label.barcode == null && warning == null) warning = "Étiquette non lue. Recommencez ou saisissez les informations."
+            val name = label.name.orEmpty()
             val draft = CatalogDraft(
                 name = name,
-                ocrText = analysis.ocrText,
+                ocrText = label.ocrText,
                 shelf = currentShelf,
-                dateType = if (analysis.proposed?.type == DateType.DDM) DateType.DDM else DateType.DLC,
+                dateType = DateType.DLC,
                 photoPath = photo,
                 nameDetected = name.isNotEmpty(),
+                barcode = label.barcode.orEmpty(),
+                internalCode = label.internalCode.orEmpty(),
+                priceText = Prices.edit(label.priceCents),
+                unitPrice = label.unitPrice,
             )
-            val dups = if (name.isNotEmpty() || analysis.hasText) c.catalog.similarTo(name, analysis.ocrText) else emptyList()
+            val dups = duplicatesFor(draft)
             _state.update {
-                it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning, nameCandidates = analysis.nameCandidates)
+                it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning, nameCandidates = label.nameCandidates)
             }
             persist()
         }
+    }
+
+    /** Doublons : même code-barres ou même code interne (certain), sinon nom très proche. */
+    private suspend fun duplicatesFor(d: CatalogDraft): List<CatalogMatch> {
+        val exact = listOfNotNull(c.catalog.findByBarcode(d.barcode), c.catalog.findByInternalCode(d.internalCode))
+            .distinctBy { it.id }.map { CatalogMatch(it, 1.0) }
+        if (exact.isNotEmpty()) return exact
+        return if (d.name.isNotBlank() || d.ocrText.isNotBlank()) c.catalog.similarTo(d.name, d.ocrText) else emptyList()
+    }
+
+    /** Détection automatique : capture quand le même code-barres est vu deux fois de suite. */
+    private var autoArmed = true
+    private var lastAutoCode: String? = null
+    private val _autoCapture = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val autoCapture: SharedFlow<Unit> = _autoCapture.asSharedFlow()
+    val autoDetect: StateFlow<Boolean> = c.settings.settings.map { it.autoDetect }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setAutoDetect(on: Boolean) = viewModelScope.launch { c.settings.setAutoDetect(on) }
+
+    fun onLiveBarcode(code: String?) {
+        _state.update { it.copy(liveCode = code) }
+        if (_state.value.phase != ScanPhase.CAMERA || !autoDetect.value) return
+        if (code == null) { autoArmed = true; lastAutoCode = null; return }
+        if (!autoArmed) return
+        if (code == lastAutoCode) { autoArmed = false; lastAutoCode = null; _autoCapture.tryEmit(Unit) } else lastAutoCode = code
     }
 
     fun onCaptureFailed(message: String) {
@@ -126,12 +164,15 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
     fun setOcr(v: String) = updateDraft { it.copy(ocrText = v) }
     fun setShelf(v: String) = updateDraft { it.copy(shelf = v.take(40)) }
     fun setDateType(t: DateType) = updateDraft { it.copy(dateType = t) }
+    fun setBarcode(v: String) = updateDraft { it.copy(barcode = v.filter { ch -> ch.isLetterOrDigit() }.take(32)) }
+    fun setInternalCode(v: String) = updateDraft { it.copy(internalCode = v.trim().take(20)) }
+    fun setPrice(v: String) = updateDraft { it.copy(priceText = v.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(9)) }
 
     /** Recherche les doublons après une correction du nom. */
     fun checkDuplicates() = viewModelScope.launch {
         val d = _state.value.draft
         if (d.name.isBlank()) return@launch
-        val dups = c.catalog.similarTo(d.name, d.ocrText)
+        val dups = duplicatesFor(d)
         _state.update { it.copy(duplicates = dups) }
     }
 
@@ -149,7 +190,10 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
-                val item = c.catalog.add(d.name, d.ocrText, d.shelf, d.dateType, d.photoPath)
+                val item = c.catalog.add(
+                    d.name, d.ocrText, d.shelf, d.dateType, d.photoPath,
+                    barcode = d.barcode, internalCode = d.internalCode, priceCents = Prices.parse(d.priceText), unitPrice = d.unitPrice,
+                )
                 rememberShelf(d.shelf)
                 finish("« ${item.name} » ajouté à la base" + (item.shelf?.let { " (rayon $it)" } ?: "") + ".")
             } catch (e: Exception) {
@@ -171,6 +215,10 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                         ocrText = d.ocrText.ifBlank { item.ocrText },
                         shelf = d.shelf.ifBlank { item.shelf.orEmpty() },
                         photoPath = d.photoPath ?: item.photoPath,
+                        barcode = d.barcode.ifBlank { item.barcode.orEmpty() }.ifBlank { null },
+                        internalCode = d.internalCode.ifBlank { item.internalCode.orEmpty() }.ifBlank { null },
+                        priceCents = Prices.parse(d.priceText) ?: item.priceCents,
+                        unitPrice = d.unitPrice ?: item.unitPrice,
                     ),
                 )
                 if (d.photoPath != null && oldPhoto != null && oldPhoto != d.photoPath) c.photoStore.delete(oldPhoto)
@@ -198,6 +246,7 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
         val count = _state.value.sessionCount + if (counted) 1 else 0
         handle[KEY_COUNT] = count
         _state.update { CatalogScanState(sessionCount = count) }
+        autoArmed = false
         persist()
         _messages.tryEmit(message)
     }
@@ -215,6 +264,9 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
         handle[KEY_SHELF] = s.draft.shelf
         handle[KEY_TYPE] = s.draft.dateType.name
         handle[KEY_PHOTO] = s.draft.photoPath
+        handle[KEY_BARCODE] = s.draft.barcode
+        handle[KEY_CODE] = s.draft.internalCode
+        handle[KEY_PRICE] = s.draft.priceText
     }
 
     private fun restore(): CatalogScanState {
@@ -227,6 +279,9 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 shelf = handle.get<String>(KEY_SHELF).orEmpty(),
                 dateType = handle.get<String>(KEY_TYPE)?.let { runCatching { DateType.valueOf(it) }.getOrNull() } ?: DateType.DLC,
                 photoPath = handle.get<String>(KEY_PHOTO),
+                barcode = handle.get<String>(KEY_BARCODE).orEmpty(),
+                internalCode = handle.get<String>(KEY_CODE).orEmpty(),
+                priceText = handle.get<String>(KEY_PRICE).orEmpty(),
             ),
             sessionCount = handle.get<Int>(KEY_COUNT) ?: 0,
         )
@@ -241,5 +296,8 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
         private const val KEY_PHOTO = "cat_photo"
         private const val KEY_COUNT = "cat_count"
         private const val KEY_CURRENT_SHELF = "cat_current_shelf"
+        private const val KEY_BARCODE = "cat_barcode"
+        private const val KEY_CODE = "cat_code"
+        private const val KEY_PRICE = "cat_price"
     }
 }

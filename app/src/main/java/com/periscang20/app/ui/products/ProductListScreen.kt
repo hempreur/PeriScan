@@ -266,7 +266,9 @@ private fun ProductRow(item: ProductItem, canDelete: Boolean, onClick: () -> Uni
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(p.name.ifBlank { "(sans nom)" }, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                p.shelf?.let { Text("Rayon $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                listOfNotNull(p.shelf?.let { "Rayon $it" }, p.priceCents?.let { com.periscang20.app.ui.common.Prices.format(it) })
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { Text(it.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(item.status, compact = true)
                     Spacer(Modifier.width(8.dp))

@@ -69,6 +69,12 @@ data class Product(
     val catalogId: String? = null,
     /** Rayon / emplacement (repris de la base produits, modifiable). */
     val shelf: String? = null,
+    /** Code-barres de l'étiquette de prix (EAN). */
+    val barcode: String? = null,
+    /** Code d'identification interne imprimé sur l'étiquette, s'il existe. */
+    val internalCode: String? = null,
+    /** Prix de vente relevé sur l'étiquette, en centimes. */
+    val priceCents: Long? = null,
 )
 
 /**
@@ -87,6 +93,13 @@ data class CatalogItem(
     val updatedAt: Instant,
     /** Nombre de scans de gestion rattachés à cette fiche. */
     val timesScanned: Int,
+    /** Code-barres de l'étiquette de prix (identifiant principal pour la reconnaissance). */
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    /** Prix de vente en centimes. */
+    val priceCents: Long? = null,
+    /** Prix à l'unité de mesure tel qu'imprimé (ex. « 12,45 €/kg »). */
+    val unitPrice: String? = null,
 )
 
 /** Données saisies/validées avant création d'un produit. */
@@ -100,4 +113,7 @@ data class NewProduct(
     val comment: String?,
     val catalogId: String? = null,
     val shelf: String? = null,
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    val priceCents: Long? = null,
 )

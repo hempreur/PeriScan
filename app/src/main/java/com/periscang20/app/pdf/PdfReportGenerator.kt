@@ -218,7 +218,14 @@ class PdfReportGenerator(private val context: Context?) {
             val namePaint = paint(textSize)
             sorted.forEachIndexed { index, p ->
                 val nameLines = wrap(p.name.ifBlank { "(sans nom)" }, namePaint, colName - 2 * rowPad, 3) +
-                    listOfNotNull(p.shelf?.let { "Rayon : $it" }) +
+                    (
+                        listOfNotNull(
+                            p.shelf?.let { "Rayon $it" },
+                            p.priceCents?.let { com.periscang20.app.ui.common.Prices.format(it) },
+                            p.barcode?.let { "EAN $it" },
+                        ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                            ?.let { wrap(it, namePaint, colName - 2 * rowPad, 2) } ?: emptyList()
+                    ) +
                     listOfNotNull(p.comment?.let { "↳ " + it.take(80) }).flatMap { wrap(it, namePaint, colName - 2 * rowPad, 1) }
                 val h = maxOf(2, nameLines.size) * lineH + 2 * rowPad - 2f
                 val status = ExpiryStatusCalculator.status(p, input.today, input.nearDays)

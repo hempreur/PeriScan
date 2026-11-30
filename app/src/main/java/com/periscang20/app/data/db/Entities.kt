@@ -72,6 +72,9 @@ data class ProductEntity(
     @ColumnInfo(defaultValue = "0") val updatedAt: Long,
     val catalogId: String? = null,
     val shelf: String? = null,
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    val priceCents: Long? = null,
 )
 
 /**
@@ -80,7 +83,7 @@ data class ProductEntity(
  */
 @Entity(
     tableName = "catalog",
-    indices = [Index("nameKey"), Index("shelf")],
+    indices = [Index("nameKey"), Index("shelf"), Index("barcode"), Index("internalCode")],
 )
 data class CatalogItemEntity(
     @PrimaryKey val id: String,
@@ -93,4 +96,8 @@ data class CatalogItemEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val timesScanned: Int,
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    val priceCents: Long? = null,
+    val unitPrice: String? = null,
 )

@@ -31,6 +31,10 @@ data class BackupCatalogItem(
     val createdAt: String,
     val updatedAt: String,
     val timesScanned: Int = 0,
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    val priceCents: Long? = null,
+    val unitPrice: String? = null,
 )
 
 @Serializable
@@ -64,6 +68,9 @@ data class BackupProduct(
     val updatedAt: String,
     val catalogId: String? = null,
     val shelf: String? = null,
+    val barcode: String? = null,
+    val internalCode: String? = null,
+    val priceCents: Long? = null,
 )
 
 enum class ImportMode { MERGE, REPLACE }

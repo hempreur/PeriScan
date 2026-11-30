@@ -63,11 +63,12 @@ class CatalogListViewModel(private val c: AppContainer) : ViewModel() {
                 resolver.openOutputStream(uri)?.use { out ->
                     val w = OutputStreamWriter(out, Charsets.UTF_8)
                     w.write("﻿")
-                    w.write(listOf("Rayon", "Nom du produit", "Type de date", "Scans", "Créé le", "Texte de l'étiquette").joinToString(";") { CsvExporter.escape(it) } + "\r\n")
+                    w.write(listOf("Rayon", "Nom du produit", "Prix", "Code-barres", "Code ident.", "Type de date", "Contrôles", "Créé le", "Texte de l'étiquette").joinToString(";") { CsvExporter.escape(it) } + "\r\n")
                     items.forEach { i ->
                         w.write(
                             listOf(
-                                i.shelf.orEmpty(), i.name, i.defaultDateType.label, i.timesScanned.toString(),
+                                i.shelf.orEmpty(), i.name, i.priceCents?.let { com.periscang20.app.ui.common.Prices.format(it) }.orEmpty(),
+                                i.barcode.orEmpty(), i.internalCode.orEmpty(), i.defaultDateType.label, i.timesScanned.toString(),
                                 Formats.dateTime(i.createdAt), i.ocrText.replace("\n", " | "),
                             ).joinToString(";") { CsvExporter.escape(it) } + "\r\n",
                         )
@@ -94,6 +95,9 @@ data class CatalogItemState(
     val shelf: String = "",
     val dateType: DateType = DateType.DLC,
     val ocrText: String = "",
+    val barcode: String = "",
+    val internalCode: String = "",
+    val priceText: String = "",
     val photoFile: File? = null,
     val message: String? = null,
     val done: Boolean = false,
@@ -116,7 +120,8 @@ class CatalogItemViewModel(private val c: AppContainer, handle: SavedStateHandle
                     if (item == null) it.copy(loading = false, message = "Fiche introuvable.")
                     else it.copy(
                         loading = false, item = item, name = item.name, shelf = item.shelf.orEmpty(), dateType = item.defaultDateType,
-                        ocrText = item.ocrText, photoFile = item.photoPath?.let { p -> c.photoStore.file(p).takeIf { f -> f.isFile } },
+                        ocrText = item.ocrText, barcode = item.barcode.orEmpty(), internalCode = item.internalCode.orEmpty(),
+                        priceText = com.periscang20.app.ui.common.Prices.edit(item.priceCents), photoFile = item.photoPath?.let { p -> c.photoStore.file(p).takeIf { f -> f.isFile } },
                     )
                 }
             }
@@ -127,6 +132,9 @@ class CatalogItemViewModel(private val c: AppContainer, handle: SavedStateHandle
     fun setShelf(v: String) = _state.update { it.copy(shelf = v.take(40)) }
     fun setDateType(v: DateType) = _state.update { it.copy(dateType = v) }
     fun setOcr(v: String) = _state.update { it.copy(ocrText = v) }
+    fun setBarcode(v: String) = _state.update { it.copy(barcode = v.filter { c -> c.isLetterOrDigit() }.take(32)) }
+    fun setInternalCode(v: String) = _state.update { it.copy(internalCode = v.trim().take(20)) }
+    fun setPrice(v: String) = _state.update { it.copy(priceText = v.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(9)) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     fun save() {
@@ -141,9 +149,19 @@ class CatalogItemViewModel(private val c: AppContainer, handle: SavedStateHandle
                         _state.update { it.copy(saving = false, message = "$DUP_PREFIX un produit très proche existe déjà. Touchez à nouveau « Enregistrer » pour confirmer.") }
                         return@launch
                     }
-                    c.catalog.add(s.name, s.ocrText, s.shelf, s.dateType, null)
+                    c.catalog.add(
+                        s.name, s.ocrText, s.shelf, s.dateType, null,
+                        barcode = s.barcode, internalCode = s.internalCode,
+                        priceCents = com.periscang20.app.ui.common.Prices.parse(s.priceText),
+                    )
                 } else {
-                    c.catalog.update(item.copy(name = s.name, shelf = s.shelf, defaultDateType = s.dateType, ocrText = s.ocrText))
+                    c.catalog.update(
+                        item.copy(
+                            name = s.name, shelf = s.shelf, defaultDateType = s.dateType, ocrText = s.ocrText,
+                            barcode = s.barcode.ifBlank { null }, internalCode = s.internalCode.ifBlank { null },
+                            priceCents = com.periscang20.app.ui.common.Prices.parse(s.priceText),
+                        ),
+                    )
                 }
                 if (s.shelf.isNotBlank()) c.settings.setLastShelf(s.shelf)
                 _state.update { it.copy(saving = false, done = true) }

@@ -17,12 +17,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import com.periscang20.app.ocr.LabelAnalysis
-import com.periscang20.app.ocr.LabelAnalyzer
-import com.periscang20.app.ocr.TextRecognizerEngine
+import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.periscang20.app.ocr.BarcodeEngine
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -44,7 +41,7 @@ class CameraController(private val context: Context) {
     private var imageCapture: ImageCapture? = null
     private var analysis: ImageAnalysis? = null
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val liveRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val liveScanner = BarcodeScanning.getClient(BarcodeEngine.OPTIONS)
 
     val hasFlash: Boolean get() = camera?.cameraInfo?.hasFlashUnit() == true
 
@@ -56,8 +53,7 @@ class CameraController(private val context: Context) {
         owner: LifecycleOwner,
         previewView: PreviewView,
         liveAnalysis: Boolean,
-        labelAnalyzer: LabelAnalyzer,
-        onLive: (LabelAnalysis, Int) -> Unit,
+        onLiveBarcode: (String?) -> Unit,
         onReady: () -> Unit,
         onError: (String) -> Unit,
     ) {
@@ -80,7 +76,7 @@ class CameraController(private val context: Context) {
                     val a = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
-                    a.setAnalyzer(analysisExecutor, LiveAnalyzer(labelAnalyzer, onLive))
+                    a.setAnalyzer(analysisExecutor, LiveAnalyzer(onLiveBarcode))
                     analysis = a
                     useCases += a
                 } else {
@@ -145,7 +141,7 @@ class CameraController(private val context: Context) {
         released = true
         unbind()
         analysisExecutor.shutdown()
-        runCatching { liveRecognizer.close() }
+        runCatching { liveScanner.close() }
     }
 
     /** Exécute un traitement en arrière-plan ; s'il est trop tard (écran fermé), utilise un thread dédié. */
@@ -157,27 +153,22 @@ class CameraController(private val context: Context) {
         Thread(block, "periscan-capture").start()
     }
 
-    private inner class LiveAnalyzer(
-        private val labelAnalyzer: LabelAnalyzer,
-        private val onLive: (LabelAnalysis, Int) -> Unit,
-    ) : ImageAnalysis.Analyzer {
+    /** Analyse en direct : lecture des codes-barres (détection automatique de l'étiquette). */
+    private inner class LiveAnalyzer(private val onLiveBarcode: (String?) -> Unit) : ImageAnalysis.Analyzer {
         private var last = 0L
 
         @OptIn(ExperimentalGetImage::class)
         override fun analyze(image: ImageProxy) {
             val now = SystemClock.elapsedRealtime()
             val media = image.image
-            if (now - last < 550 || media == null) { image.close(); return }
+            if (now - last < 300 || media == null) { image.close(); return }
             last = now
             val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
             // Les rappels ML Kit s'exécutent sur le thread principal (jamais sur un exécuteur arrêté).
-            liveRecognizer.process(input)
-                .addOnSuccessListener { text ->
+            liveScanner.process(input)
+                .addOnSuccessListener { list ->
                     if (released) return@addOnSuccessListener
-                    val ordered = TextRecognizerEngine.toOrderedText(text)
-                    val result = labelAnalyzer.analyze(ordered)
-                    val lines = text.textBlocks.sumOf { it.lines.size }
-                    onLive(result, lines)
+                    onLiveBarcode(BarcodeEngine.sort(list).firstOrNull())
                 }
                 .addOnCompleteListener { image.close() }
         }

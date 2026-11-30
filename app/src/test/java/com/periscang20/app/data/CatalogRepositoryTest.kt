@@ -119,4 +119,14 @@ class CatalogRepositoryTest {
         assertEquals("Charcuterie", restored.shelf)
         target.close()
     }
+
+    @Test
+    fun recognition_byBarcode_isExact() = runBlocking<Unit> {
+        val item = catalog.add("Truite marinée x4", "TRUITE MARINEE", "Poissonnerie", DateType.DLC, null,
+            barcode = "3270190207924", internalCode = "458721", priceCents = 309)
+        assertEquals(item.id, catalog.recognize("3270190207924", null, "").single().item.id)
+        assertEquals(1.0, catalog.recognize("3270190207924", null, "").single().score, 0.0)
+        assertEquals(item.id, catalog.recognize(null, "458721", "texte illisible").single().item.id)
+        assertEquals(309L, catalog.get(item.id)!!.priceCents)
+    }
 }

@@ -100,6 +100,12 @@ interface CatalogDao {
     @Query("SELECT * FROM catalog WHERE id = :id")
     suspend fun get(id: String): CatalogItemEntity?
 
+    @Query("SELECT * FROM catalog WHERE barcode = :barcode LIMIT 1")
+    suspend fun findByBarcode(barcode: String): CatalogItemEntity?
+
+    @Query("SELECT * FROM catalog WHERE internalCode = :code LIMIT 1")
+    suspend fun findByInternalCode(code: String): CatalogItemEntity?
+
     @Query("SELECT COUNT(*) FROM catalog")
     fun observeCount(): Flow<Int>
 

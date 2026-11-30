@@ -19,7 +19,7 @@ class CsvExporter {
         writer.write("﻿")
         writer.write(
             listOf(
-                "N°", "Ordre de scan", "Nom du produit", "Rayon", "DLC", "Type de date", "État DLC",
+                "N°", "Ordre de scan", "Nom du produit", "Rayon", "Prix", "Code-barres", "Code ident.", "DLC", "Type de date", "État DLC",
                 "Traitement", "Date du scan", "Commentaire", "Inventaire", "Période", "Texte OCR",
             ).joinToString(";") { escape(it) },
         )
@@ -31,6 +31,9 @@ class CsvExporter {
                 p.scanOrder.toString(),
                 p.name,
                 p.shelf.orEmpty(),
+                p.priceCents?.let { com.periscang20.app.ui.common.Prices.format(it) }.orEmpty(),
+                p.barcode.orEmpty(),
+                p.internalCode.orEmpty(),
                 Formats.date(p.expiryDate),
                 p.dateType.label,
                 ExpiryStatusCalculator.status(p, today, nearDays).label,

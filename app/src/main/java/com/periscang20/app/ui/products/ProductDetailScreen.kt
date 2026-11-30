@@ -125,6 +125,11 @@ fun ProductDetailScreen(onBack: () -> Unit) {
                     Text("Inventaire : ${inv.name}", style = MaterialTheme.typography.bodyMedium)
                     Text("Scanné le ${Formats.dateTime(p.scannedAt)} · ordre de scan n°${p.scanOrder}", style = MaterialTheme.typography.bodySmall)
                     Text("Enregistré le ${Formats.dateTime(p.createdAt)}", style = MaterialTheme.typography.bodySmall)
+                    listOfNotNull(
+                        p.priceCents?.let { "Prix : ${com.periscang20.app.ui.common.Prices.format(it)}" },
+                        p.barcode?.let { "Code-barres : $it" },
+                        p.internalCode?.let { "Code ident. : $it" },
+                    ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
                 }
             }
 

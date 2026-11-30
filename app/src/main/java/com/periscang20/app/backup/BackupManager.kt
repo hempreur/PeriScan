@@ -79,6 +79,9 @@ class BackupManager(
                             updatedAt = Instant.ofEpochMilli(p.updatedAt).toString(),
                             catalogId = p.catalogId,
                             shelf = p.shelf,
+                            barcode = p.barcode,
+                            internalCode = p.internalCode,
+                            priceCents = p.priceCents,
                         )
                     },
                 )
@@ -94,6 +97,10 @@ class BackupManager(
                     createdAt = Instant.ofEpochMilli(c.createdAt).toString(),
                     updatedAt = Instant.ofEpochMilli(c.updatedAt).toString(),
                     timesScanned = c.timesScanned,
+                    barcode = c.barcode,
+                    internalCode = c.internalCode,
+                    priceCents = c.priceCents,
+                    unitPrice = c.unitPrice,
                 )
             },
         )
@@ -278,6 +285,10 @@ class BackupManager(
                 createdAt = Instant.parse(c.createdAt).toEpochMilli(),
                 updatedAt = Instant.parse(c.updatedAt).toEpochMilli(),
                 timesScanned = c.timesScanned,
+                barcode = c.barcode,
+                internalCode = c.internalCode,
+                priceCents = c.priceCents,
+                unitPrice = c.unitPrice,
             )
         }
         val knownCatalogIds = preview.file.catalog.map { it.id }.toSet() + existingCatalogIds
@@ -314,6 +325,9 @@ class BackupManager(
                     updatedAt = parseInstant(p.updatedAt)?.toEpochMilli() ?: Instant.parse(p.createdAt).toEpochMilli(),
                     catalogId = p.catalogId?.takeIf { it in knownCatalogIds },
                     shelf = p.shelf,
+                    barcode = p.barcode,
+                    internalCode = p.internalCode,
+                    priceCents = p.priceCents,
                 )
             }
         }

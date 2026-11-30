@@ -69,6 +69,9 @@ class ProductRepository(
                 updatedAt = now,
                 catalogId = catalogId,
                 shelf = data.shelf?.trim()?.takeIf { it.isNotEmpty() },
+                barcode = data.barcode?.trim()?.takeIf { it.isNotEmpty() },
+                internalCode = data.internalCode?.trim()?.takeIf { it.isNotEmpty() },
+                priceCents = data.priceCents,
             )
         }
         return entity.toDomain()

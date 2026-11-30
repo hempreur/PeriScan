@@ -49,6 +49,9 @@ fun ProductEntity.toDomain() = Product(
     updatedAt = Instant.ofEpochMilli(updatedAt),
     catalogId = catalogId,
     shelf = shelf,
+    barcode = barcode,
+    internalCode = internalCode,
+    priceCents = priceCents,
 )
 
 fun Product.toEntity() = ProductEntity(
@@ -67,6 +70,9 @@ fun Product.toEntity() = ProductEntity(
     updatedAt = updatedAt.toEpochMilli(),
     catalogId = catalogId,
     shelf = shelf,
+    barcode = barcode,
+    internalCode = internalCode,
+    priceCents = priceCents,
 )
 
 fun CatalogItemEntity.toDomain() = CatalogItem(
@@ -79,6 +85,10 @@ fun CatalogItemEntity.toDomain() = CatalogItem(
     createdAt = Instant.ofEpochMilli(createdAt),
     updatedAt = Instant.ofEpochMilli(updatedAt),
     timesScanned = timesScanned,
+    barcode = barcode,
+    internalCode = internalCode,
+    priceCents = priceCents,
+    unitPrice = unitPrice,
 )
 
 fun CatalogItem.toEntity() = CatalogItemEntity(
@@ -92,4 +102,8 @@ fun CatalogItem.toEntity() = CatalogItemEntity(
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
     timesScanned = timesScanned,
+    barcode = barcode,
+    internalCode = internalCode,
+    priceCents = priceCents,
+    unitPrice = unitPrice,
 )

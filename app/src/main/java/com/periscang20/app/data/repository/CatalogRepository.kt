@@ -36,7 +36,17 @@ class CatalogRepository(
     suspend fun get(id: String): CatalogItem? = dao.get(id)?.toDomain()
 
     /** Construit une nouvelle fiche (non enregistrée). */
-    fun newItem(name: String, ocrText: String, shelf: String?, dateType: DateType, photoPath: String?): CatalogItem {
+    fun newItem(
+        name: String,
+        ocrText: String,
+        shelf: String?,
+        dateType: DateType,
+        photoPath: String?,
+        barcode: String? = null,
+        internalCode: String? = null,
+        priceCents: Long? = null,
+        unitPrice: String? = null,
+    ): CatalogItem {
         require(name.isNotBlank()) { "Le nom du produit est obligatoire." }
         val now = Instant.now(clock)
         return CatalogItem(
@@ -49,11 +59,25 @@ class CatalogRepository(
             createdAt = now,
             updatedAt = now,
             timesScanned = 0,
+            barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
+            internalCode = internalCode?.trim()?.takeIf { it.isNotEmpty() },
+            priceCents = priceCents,
+            unitPrice = unitPrice?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 
-    suspend fun add(name: String, ocrText: String, shelf: String?, dateType: DateType, photoPath: String?): CatalogItem {
-        val item = newItem(name, ocrText, shelf, dateType, photoPath)
+    suspend fun add(
+        name: String,
+        ocrText: String,
+        shelf: String?,
+        dateType: DateType,
+        photoPath: String?,
+        barcode: String? = null,
+        internalCode: String? = null,
+        priceCents: Long? = null,
+        unitPrice: String? = null,
+    ): CatalogItem {
+        val item = newItem(name, ocrText, shelf, dateType, photoPath, barcode, internalCode, priceCents, unitPrice)
         dao.insert(item.toEntity())
         return item
     }
@@ -74,6 +98,23 @@ class CatalogRepository(
     suspend fun delete(item: CatalogItem) {
         dao.delete(item.id)
         item.photoPath?.let { photoStore?.delete(it) }
+    }
+
+    /** Fiche ayant ce code-barres (reconnaissance exacte). */
+    suspend fun findByBarcode(barcode: String?): CatalogItem? =
+        barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { dao.findByBarcode(it)?.toDomain() }
+
+    suspend fun findByInternalCode(code: String?): CatalogItem? =
+        code?.trim()?.takeIf { it.isNotEmpty() }?.let { dao.findByInternalCode(it)?.toDomain() }
+
+    /**
+     * Reconnaissance d'une étiquette de prix : code-barres (exact), puis code interne (exact),
+     * puis ressemblance du texte. Une correspondance exacte a un score de 1.
+     */
+    suspend fun recognize(barcode: String?, internalCode: String?, ocrText: String): List<CatalogMatch> {
+        findByBarcode(barcode)?.let { return listOf(CatalogMatch(it, 1.0)) }
+        findByInternalCode(internalCode)?.let { return listOf(CatalogMatch(it, 1.0)) }
+        return if (ocrText.isBlank()) emptyList() else match(ocrText)
     }
 
     /** Rapproche un texte OCR des fiches de la base. */

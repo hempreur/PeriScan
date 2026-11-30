@@ -82,7 +82,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.periscang20.app.camera.CameraController
 import com.periscang20.app.camera.ScanFrame
-import com.periscang20.app.ocr.LabelAnalyzer
 import com.periscang20.app.ui.common.ConfirmDialog
 import com.periscang20.app.ui.common.Formats
 import com.periscang20.app.ui.common.AppTopBar
@@ -163,14 +162,13 @@ fun ScanScreen(onClose: () -> Unit) {
                         CameraPane(
                             canCapture = state.phase == ScanPhase.CAMERA,
                             autoDetect = settings.autoDetect,
-                            liveLines = state.liveLines,
-                            liveDate = state.liveDate,
+                            liveCode = state.liveCode,
                             counterText = "${state.sessionCount} enregistré(s) · prochain scan n°${state.nextScanOrder}",
-                            hint = "Placez l'étiquette dans le cadre",
+                            hint = "Placez l'étiquette de prix dans le cadre",
                             stopLabel = if (state.rapidMode) "ARRÊTER LE SCAN RAPIDE" else null,
                             autoCaptureEvents = vm.autoCapture,
                             onToggleAutoDetect = { vm.setAutoDetect(!settings.autoDetect) },
-                            onLive = vm::onLiveAnalysis,
+                            onLiveBarcode = vm::onLiveBarcode,
                             onCaptured = vm::onCaptured,
                             onCaptureFailed = vm::onCaptureFailed,
                             onManual = vm::manualEntry,
@@ -218,14 +216,13 @@ fun ScanScreen(onClose: () -> Unit) {
 fun CameraPane(
     canCapture: Boolean,
     autoDetect: Boolean?,
-    liveLines: Int,
-    liveDate: java.time.LocalDate?,
+    liveCode: String?,
     counterText: String,
     hint: String,
     stopLabel: String?,
     autoCaptureEvents: kotlinx.coroutines.flow.Flow<Unit>,
     onToggleAutoDetect: () -> Unit,
-    onLive: (com.periscang20.app.ocr.LabelAnalysis, Int) -> Unit,
+    onLiveBarcode: (String?) -> Unit,
     onCaptured: (android.graphics.Bitmap) -> Unit,
     onCaptureFailed: (String) -> Unit,
     onManual: () -> Unit,
@@ -241,7 +238,6 @@ fun CameraPane(
     var error by remember { mutableStateOf<String?>(null) }
     var viewW by remember { mutableIntStateOf(0) }
     var viewH by remember { mutableIntStateOf(0) }
-    val labelAnalyzer = remember { LabelAnalyzer() }
 
     val liveEnabled = autoDetect == true
     DisposableEffect(owner, liveEnabled) {
@@ -250,8 +246,7 @@ fun CameraPane(
             owner = owner,
             previewView = previewView,
             liveAnalysis = liveEnabled,
-            labelAnalyzer = labelAnalyzer,
-            onLive = onLive,
+            onLiveBarcode = onLiveBarcode,
             onReady = { ready = true; error = null; if (torch) controller.setTorch(true) },
             onError = { error = it },
         )
@@ -283,7 +278,7 @@ fun CameraPane(
             drawRect(Color.Black.copy(alpha = 0.45f))
             drawRoundRect(Color.Transparent, Offset(left, top), Size(fw, fh), CornerRadius(24f, 24f), blendMode = BlendMode.Clear)
             drawRoundRect(
-                if (liveDate != null) BrandColors.Green else Color.White,
+                if (liveCode != null) BrandColors.Green else Color.White,
                 Offset(left, top), Size(fw, fh), CornerRadius(24f, 24f), style = Stroke(width = 5f),
             )
         }
@@ -301,9 +296,8 @@ fun CameraPane(
             if (liveEnabled) {
                 Text(
                     when {
-                        liveDate != null -> "Date détectée : ${Formats.date(liveDate)} — capture automatique…"
-                        liveLines > 0 -> "Texte détecté ($liveLines ligne(s)) — recherche d'une DLC…"
-                        else -> "Détection automatique active — recherche de texte…"
+                        liveCode != null -> "Code-barres détecté : $liveCode — capture automatique…"
+                        else -> "Détection automatique active — visez le code-barres de l'étiquette…"
                     },
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall,

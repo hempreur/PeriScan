@@ -165,7 +165,12 @@ fun CatalogListScreen(
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text(item.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${item.defaultDateType.label} · ${item.timesScanned} scan(s) de contrôle",
+                                listOfNotNull(
+                                    item.priceCents?.let { com.periscang20.app.ui.common.Prices.format(it) },
+                                    item.barcode,
+                                    item.internalCode?.let { "Code $it" },
+                                    "${item.timesScanned} contrôle(s)",
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -213,6 +218,20 @@ fun CatalogItemScreen(onDone: () -> Unit) {
             OutlinedTextField(
                 s.name, vm::setName, label = { Text("Nom du produit") }, singleLine = true, modifier = w,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+            Row(w, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    s.priceText, vm::setPrice, label = { Text("Prix (€)") }, singleLine = true, modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                )
+                OutlinedTextField(
+                    s.internalCode, vm::setInternalCode, label = { Text("Code ident.") }, singleLine = true, modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                )
+            }
+            OutlinedTextField(
+                s.barcode, vm::setBarcode, label = { Text("Code-barres") }, singleLine = true, modifier = w,
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
             )
             OutlinedTextField(
                 s.shelf, vm::setShelf, label = { Text("Rayon") }, singleLine = true, modifier = w,

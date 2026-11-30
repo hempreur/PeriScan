@@ -80,7 +80,7 @@ fun ValidationPanel(
 ) {
     val inv = state.inventory ?: return
     val d = state.draft
-    val analysis = state.analysis
+    val label = state.label
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var showOcr by rememberSaveable { mutableStateOf(!state.rapidMode) }
     var confirmWarnings by remember { mutableStateOf<List<String>?>(null) }
@@ -113,7 +113,7 @@ fun ValidationPanel(
             value = d.name,
             onValueChange = vm::setName,
             label = { Text("Nom du produit") },
-            placeholder = { Text(if (analysis?.productName == null) "Non détecté : saisissez le nom" else "") },
+            placeholder = { Text(if (label?.name == null) "Non détecté : saisissez le nom" else "") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
@@ -172,7 +172,7 @@ fun ValidationPanel(
             }
         }
 
-        val otherNames = analysis?.nameCandidates.orEmpty()
+        val otherNames = label?.nameCandidates.orEmpty()
             .filter { LabelAnalyzer.normalize(it).trim() != LabelAnalyzer.normalize(d.name).trim() }
         if (otherNames.isNotEmpty()) {
             Column(w) {
@@ -191,6 +191,43 @@ fun ValidationPanel(
             }
         }
 
+        // ------------------------------------------------- Étiquette de prix
+        Card(w, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ÉTIQUETTE DE PRIX", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = d.priceText, onValueChange = vm::setPrice, label = { Text("Prix (€)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = d.internalCode, onValueChange = vm::setInternalCode, label = { Text("Code ident.") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = d.barcode, onValueChange = vm::setBarcode, label = { Text("Code-barres") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                    supportingText = {
+                        Text(
+                            when {
+                                d.barcode.isBlank() -> "Non lu : rapprochez l'étiquette ou saisissez-le."
+                                com.periscang20.app.ocr.Ean.isValid(d.barcode) -> "Code-barres valide."
+                                else -> "Code lu (clé de contrôle EAN non vérifiable)."
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                d.unitPrice?.let { Text("Prix à l'unité : $it", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+
         // ---------------------------------------------------------------- DLC
         Card(w, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +237,7 @@ fun ValidationPanel(
                     Text(Formats.date(date), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                     Text(
                         when (d.dateSource) {
-                            ScanViewModel.SOURCE_OCR -> "Proposée par l'OCR (mot-clé « ${analysis?.proposed?.keyword ?: d.dateType.label} ») — vérifiez-la."
+                            ScanViewModel.SOURCE_OCR -> "Proposée automatiquement — vérifiez-la."
                             ScanViewModel.SOURCE_LAST -> "Dernière DLC reprise."
                             else -> "Choisie manuellement."
                         } + " " + Formats.dayLong(date),
@@ -208,37 +245,6 @@ fun ValidationPanel(
                     )
                 } else {
                     Text("Aucune DLC sélectionnée", style = MaterialTheme.typography.titleMedium, color = BrandColors.Orange, fontWeight = FontWeight.Bold)
-                }
-
-                if (analysis != null && analysis.ambiguous) {
-                    WarningBanner("Plusieurs dates possibles ou date sans mot-clé : choisissez la bonne DLC ci-dessous.")
-                }
-                if (analysis != null && analysis.candidates.isNotEmpty()) {
-                    Text("Dates lues sur l'étiquette :", style = MaterialTheme.typography.labelMedium)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        analysis.candidates.distinctBy { it.date to it.type }.forEach { cnd ->
-                            val selectable = cnd.type != DateType.FABRICATION && cnd.type != DateType.PACKAGING
-                            FilterChip(
-                                selected = d.date == cnd.date,
-                                onClick = { vm.selectDate(cnd.date, cnd.type, ScanViewModel.SOURCE_USER) },
-                                label = { Text("${Formats.date(cnd.date)} · ${cnd.type.label}") },
-                                enabled = true,
-                                leadingIcon = if (!selectable) ({ Icon(Icons.Filled.Info, null) }) else null,
-                            )
-                        }
-                    }
-                    analysis.candidates.filter { it.type == DateType.FABRICATION || it.type == DateType.PACKAGING }.takeIf { it.isNotEmpty() }?.let {
-                        Text(
-                            "Les dates de fabrication / conditionnement ne sont pas des DLC.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (analysis != null && analysis.invalidDates.isNotEmpty()) {
-                    Text("Dates illisibles ou invalides ignorées : ${analysis.invalidDates.joinToString()}", style = MaterialTheme.typography.bodySmall, color = BrandColors.Orange)
-                }
-                if (analysis != null && analysis.lotNumbers.isNotEmpty()) {
-                    Text("Lot : ${analysis.lotNumbers.joinToString()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 // Dates de la période (sélection en un geste)
@@ -333,7 +339,7 @@ fun ValidationPanel(
     if (pickDate) {
         DateChooserDialog(
             title = "Sélectionner la DLC",
-            initial = d.date ?: analysis?.candidates?.firstOrNull { it.type == DateType.DLC }?.date,
+            initial = d.date,
             periodStart = inv.periodStart,
             periodEnd = inv.periodEnd,
             today = today,

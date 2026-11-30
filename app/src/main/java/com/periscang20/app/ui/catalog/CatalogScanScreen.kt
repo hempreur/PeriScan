@@ -76,7 +76,6 @@ import com.periscang20.app.ui.scan.CameraPane
 import com.periscang20.app.ui.scan.PermissionPane
 import com.periscang20.app.ui.scan.ScanPhase
 import com.periscang20.app.ui.theme.BrandColors
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /** Scan des étiquettes en rayon pour constituer (ou compléter) la base produits. */
@@ -85,6 +84,7 @@ fun CatalogScanScreen(onClose: () -> Unit) {
     val vm = appViewModel { c, h -> CatalogScanViewModel(c, h) }
     val s by vm.state.collectAsStateWithLifecycle()
     val count by vm.catalogCount.collectAsStateWithLifecycle()
+    val autoDetect by vm.autoDetect.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -126,15 +126,14 @@ fun CatalogScanScreen(onClose: () -> Unit) {
                 if (hasPermission) {
                     CameraPane(
                         canCapture = s.phase == ScanPhase.CAMERA,
-                        autoDetect = null,
-                        liveLines = 0,
-                        liveDate = null,
+                        autoDetect = autoDetect,
+                        liveCode = s.liveCode,
                         counterText = "${s.sessionCount} étiquette(s) ajoutée(s) · $count dans la base",
-                        hint = "Scannez l'étiquette rayon du produit",
+                        hint = "Scannez l'étiquette de prix du produit",
                         stopLabel = "TERMINER",
-                        autoCaptureEvents = emptyFlow(),
-                        onToggleAutoDetect = {},
-                        onLive = { _, _ -> },
+                        autoCaptureEvents = vm.autoCapture,
+                        onToggleAutoDetect = { vm.setAutoDetect(!autoDetect) },
+                        onLiveBarcode = vm::onLiveBarcode,
                         onCaptured = vm::onCaptured,
                         onCaptureFailed = vm::onCaptureFailed,
                         onManual = vm::manualEntry,
@@ -251,6 +250,36 @@ private fun CatalogValidation(vm: CatalogScanViewModel, s: CatalogScanState) {
                 shelves.forEach { sh -> FilterChip(selected = d.shelf == sh, onClick = { vm.setShelf(sh) }, label = { Text(sh) }) }
             }
         }
+        Row(w, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = d.priceText, onValueChange = vm::setPrice, label = { Text("Prix (€)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = d.internalCode, onValueChange = vm::setInternalCode, label = { Text("Code ident.") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); vm.checkDuplicates() }),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedTextField(
+            value = d.barcode, onValueChange = vm::setBarcode, label = { Text("Code-barres") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); vm.checkDuplicates() }),
+            supportingText = {
+                Text(
+                    when {
+                        d.barcode.isBlank() -> "Non lu : rapprochez l'étiquette ou saisissez-le."
+                        com.periscang20.app.ocr.Ean.isValid(d.barcode) -> "Code-barres valide."
+                        else -> "Code lu (clé de contrôle EAN non vérifiable)."
+                    },
+                )
+            },
+            modifier = w,
+        )
+        d.unitPrice?.let { Text("Prix à l'unité : $it", style = MaterialTheme.typography.bodySmall, modifier = w) }
         Text("Date habituellement indiquée", style = MaterialTheme.typography.labelLarge, modifier = w)
         Row(w, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(DateType.DLC, DateType.DDM).forEach { t ->

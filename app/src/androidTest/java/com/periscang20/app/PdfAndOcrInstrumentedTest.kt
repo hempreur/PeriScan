@@ -81,4 +81,37 @@ class PdfAndOcrInstrumentedTest {
         assertEquals(DateType.DLC, analysis.proposed?.type)
         assertTrue("Nom lu : ${analysis.productName}", analysis.productName?.contains("JAMBON", ignoreCase = true) == true)
     }
+
+    /** Lecture réelle d'un code EAN-13 dessiné, par le module ML Kit Barcode (hors connexion). */
+    @Test
+    fun realBarcode_readsEan13() = runBlocking<Unit> {
+        val code = "3270190207924"
+        val bmp = drawEan13(code, module = 6, height = 260)
+        val engine = com.periscang20.app.ocr.BarcodeEngine()
+        val codes = engine.scan(bmp)
+        engine.close()
+        assertTrue("Codes lus : $codes", codes.contains(code))
+    }
+
+    private fun drawEan13(code: String, module: Int, height: Int): Bitmap {
+        val l = arrayOf("0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011")
+        val g = arrayOf("0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111")
+        val r = arrayOf("1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100")
+        val parity = arrayOf("LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL")
+        val d = code.map { it - '0' }
+        val sb = StringBuilder("101")
+        for (i in 1..6) sb.append(if (parity[d[0]][i - 1] == 'L') l[d[i]] else g[d[i]])
+        sb.append("01010")
+        for (i in 7..12) sb.append(r[d[i]])
+        sb.append("101")
+        val quiet = 12
+        val bmp = Bitmap.createBitmap((sb.length + 2 * quiet) * module, height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.WHITE)
+        val p = Paint().apply { color = Color.BLACK }
+        sb.forEachIndexed { i, ch ->
+            if (ch == '1') c.drawRect(((quiet + i) * module).toFloat(), 20f, ((quiet + i + 1) * module).toFloat(), (height - 20).toFloat(), p)
+        }
+        return bmp
+    }
 }

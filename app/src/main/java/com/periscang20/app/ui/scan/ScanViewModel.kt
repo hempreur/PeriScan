@@ -10,11 +10,12 @@ import com.periscang20.app.domain.model.CatalogItem
 import com.periscang20.app.domain.model.DateType
 import com.periscang20.app.ocr.CatalogMatch
 import com.periscang20.app.ocr.CatalogMatcher
+import com.periscang20.app.ocr.ShelfLabel
+import com.periscang20.app.ocr.ShelfLabelAnalyzer
+import com.periscang20.app.ui.common.Prices
 import com.periscang20.app.domain.model.Inventory
 import com.periscang20.app.domain.model.NewProduct
 import com.periscang20.app.domain.model.Product
-import com.periscang20.app.ocr.LabelAnalysis
-import com.periscang20.app.ocr.LabelAnalyzer
 import com.periscang20.app.ui.navigation.Routes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,20 +57,27 @@ data class ScanDraft(
     val shelf: String = "",
     /** Ajouter ce produit inconnu à la base lors de l'enregistrement. */
     val addToCatalog: Boolean = false,
+    val barcode: String = "",
+    val internalCode: String = "",
+    /** Prix saisi/lu (« 2,99 »). */
+    val priceText: String = "",
+    val unitPrice: String? = null,
 )
 
 data class ScanUiState(
     val inventory: Inventory? = null,
     val phase: ScanPhase = ScanPhase.CAMERA,
     val draft: ScanDraft = ScanDraft(),
-    val analysis: LabelAnalysis? = null,
+    /** Lecture de l'étiquette de prix (nom, prix, code-barres, code interne). */
+    val label: ShelfLabel? = null,
     val rapidMode: Boolean = true,
     val sessionCount: Int = 0,
     val nextScanOrder: Long = 1,
     val lastProduct: Product? = null,
     val saving: Boolean = false,
     val liveLines: Int = 0,
-    val liveDate: LocalDate? = null,
+    /** Code-barres vu en direct par la caméra (détection automatique). */
+    val liveCode: String? = null,
     val errorText: String? = null,
     /** Fiches de la base produits proches du texte OCR (meilleure en premier). */
     val matches: List<CatalogMatch> = emptyList(),
@@ -86,7 +94,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     val inventoryId: String = checkNotNull(handle[Routes.ARG_INVENTORY])
     /** Rayons de la base produits : jamais pris pour un nom de produit. */
     @Volatile private var knownShelves: List<String> = emptyList()
-    private val analyzer = LabelAnalyzer({ c.today.value }, { knownShelves })
+    private val analyzer = ShelfLabelAnalyzer { knownShelves }
 
     private val _state = MutableStateFlow(restore())
     val state: StateFlow<ScanUiState> = _state.asStateFlow()
@@ -102,7 +110,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     val catalogItems: StateFlow<List<CatalogItem>> = c.catalog.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private var lastAutoDate: LocalDate? = null
+    private var lastAutoCode: String? = null
     private var autoArmed = true
 
     init {
@@ -146,7 +154,8 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 warning = "La reconnaissance du texte a échoué. Saisissez les informations manuellement."
                 ""
             }
-            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text, heights) }
+            val codes = try { c.barcodeEngine.scan(bitmap) } catch (e: Exception) { emptyList() }
+            val label = withContext(Dispatchers.Default) { analyzer.analyze(text, heights, codes) }
             var photo: String? = null
             if (settings.value.savePhotos) {
                 photo = try {
@@ -156,26 +165,30 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                     null
                 }
             }
-            if (!analysis.hasText && warning == null) {
-                warning = "Aucun texte reconnu (étiquette floue ou trop éloignée ?). Recommencez le scan ou saisissez les informations."
+            if (!label.hasText && label.barcode == null && warning == null) {
+                warning = "Étiquette non lue (floue ou trop éloignée ?). Recommencez le scan ou saisissez les informations."
             }
-            val proposed = analysis.proposed
-            // Reconnaissance dans la base produits (le nom de la fiche remplace le nom OCR).
-            val matches = try { c.catalog.match(text) } catch (e: Exception) { emptyList() }
+            // Reconnaissance : code-barres, puis code interne, puis ressemblance du texte.
+            val matches = try { c.catalog.recognize(label.barcode, label.internalCode, text) } catch (e: Exception) { emptyList() }
             val recognized = matches.firstOrNull { it.score >= CatalogMatcher.RECOGNIZED }?.item
             val draft = ScanDraft(
-                name = recognized?.name ?: analysis.productName.orEmpty(),
-                ocrText = analysis.ocrText,
-                date = proposed?.date,
-                dateType = proposed?.type ?: recognized?.defaultDateType ?: DateType.DLC,
-                dateSource = if (proposed != null) SOURCE_OCR else null,
+                name = recognized?.name ?: label.name.orEmpty(),
+                ocrText = label.ocrText,
+                // Une étiquette de prix ne porte pas de DLC : la date est toujours choisie par l'utilisateur.
+                date = null,
+                dateType = recognized?.defaultDateType ?: DateType.DLC,
+                dateSource = null,
                 photoPath = photo,
                 scannedAt = scannedAt,
                 catalogId = recognized?.id,
                 shelf = recognized?.shelf.orEmpty(),
                 addToCatalog = recognized == null && settings.value.offerAddToCatalog,
+                barcode = label.barcode ?: recognized?.barcode.orEmpty(),
+                internalCode = label.internalCode ?: recognized?.internalCode.orEmpty(),
+                priceText = Prices.edit(label.priceCents ?: recognized?.priceCents),
+                unitPrice = label.unitPrice ?: recognized?.unitPrice,
             )
-            _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = draft, analysis = analysis, errorText = warning, matches = matches) }
+            _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = draft, label = label, errorText = warning, matches = matches) }
             persist()
         }
     }
@@ -191,31 +204,31 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
             it.copy(
                 phase = ScanPhase.VALIDATION,
                 draft = ScanDraft(scannedAt = Instant.now(), addToCatalog = settings.value.offerAddToCatalog),
-                analysis = null, errorText = null, matches = emptyList(),
+                label = null, errorText = null, matches = emptyList(),
             )
         }
         persist()
     }
 
-    /** Résultat de l'analyse en direct (détection automatique). */
-    fun onLiveAnalysis(analysis: LabelAnalysis, lineCount: Int) {
-        val s = _state.value
-        _state.update { it.copy(liveLines = lineCount, liveDate = analysis.proposed?.date) }
-        if (s.phase != ScanPhase.CAMERA || !settings.value.autoDetect) return
-        val date = analysis.proposed?.date
-        if (date == null) {
-            // L'étiquette précédente a quitté le cadre : la détection est réarmée.
+    /**
+     * Code-barres vu en direct (détection automatique) : la capture se déclenche quand le même
+     * code est lu deux fois de suite, puis attend que l'étiquette quitte le cadre.
+     */
+    fun onLiveBarcode(code: String?) {
+        _state.update { it.copy(liveCode = code) }
+        if (_state.value.phase != ScanPhase.CAMERA || !settings.value.autoDetect) return
+        if (code == null) {
             autoArmed = true
-            lastAutoDate = null
+            lastAutoCode = null
             return
         }
         if (!autoArmed) return
-        if (date == lastAutoDate) {
+        if (code == lastAutoCode) {
             autoArmed = false
-            lastAutoDate = null
+            lastAutoCode = null
             _events.tryEmit(ScanEvent.AutoCapture)
         } else {
-            lastAutoDate = date
+            lastAutoCode = code
         }
     }
 
@@ -243,6 +256,9 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
             shelf = item.shelf.orEmpty(),
             addToCatalog = false,
             dateType = if (it.dateSource == SOURCE_OCR) it.dateType else item.defaultDateType,
+            barcode = it.barcode.ifBlank { item.barcode.orEmpty() },
+            internalCode = it.internalCode.ifBlank { item.internalCode.orEmpty() },
+            priceText = it.priceText.ifBlank { Prices.edit(item.priceCents) },
         )
     }
 
@@ -251,6 +267,9 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
 
     fun setAddToCatalog(v: Boolean) = updateDraft { it.copy(addToCatalog = v) }
     fun setShelf(v: String) = updateDraft { it.copy(shelf = v.take(40)) }
+    fun setBarcode(v: String) = updateDraft { it.copy(barcode = v.filter { c -> c.isLetterOrDigit() }.take(32)) }
+    fun setInternalCode(v: String) = updateDraft { it.copy(internalCode = v.trim().take(20)) }
+    fun setPrice(v: String) = updateDraft { it.copy(priceText = v.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(9)) }
 
     fun reuseLastName() {
         val last = _state.value.lastProduct ?: return
@@ -267,7 +286,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     /** Annule le scan en cours (la photo temporaire est supprimée) et revient à la caméra. */
     fun cancelDraft() {
         _state.value.draft.photoPath?.let { c.photoStore.delete(it) }
-        _state.update { it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), analysis = null, errorText = null, matches = emptyList()) }
+        _state.update { it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), label = null, errorText = null, matches = emptyList()) }
         autoArmed = false
         persist()
     }
@@ -303,6 +322,10 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                         shelf = d.shelf,
                         dateType = if (d.dateType == DateType.DDM) DateType.DDM else DateType.DLC,
                         photoPath = d.photoPath?.let { c.photoStore.copy(it, CATALOG_PHOTO_FOLDER) },
+                        barcode = d.barcode,
+                        internalCode = d.internalCode,
+                        priceCents = Prices.parse(d.priceText),
+                        unitPrice = d.unitPrice,
                     )
                 } else null
                 val product = c.products.add(
@@ -317,16 +340,21 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                         comment = d.comment,
                         catalogId = d.catalogId,
                         shelf = d.shelf,
+                        barcode = d.barcode,
+                        internalCode = d.internalCode,
+                        priceCents = Prices.parse(d.priceText),
                     ),
                     newCatalogItem,
                 )
+                // Fiche existante : complétée avec le code-barres / code interne, prix mis à jour.
+                d.catalogId?.let { id -> runCatching { enrichCatalogItem(id, d) } }
                 if (d.shelf.isNotBlank()) c.settings.setLastShelf(d.shelf)
                 val count = s.sessionCount + 1
                 handle[KEY_COUNT] = count
                 _state.update {
                     it.copy(
                         saving = false, sessionCount = count, phase = ScanPhase.CAMERA, draft = ScanDraft(),
-                        analysis = null, errorText = null, matches = emptyList(),
+                        label = null, errorText = null, matches = emptyList(),
                     )
                 }
                 autoArmed = false
@@ -338,6 +366,18 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 _state.update { it.copy(saving = false, errorText = "Enregistrement impossible : ${e.message}") }
             }
         }
+    }
+
+    private suspend fun enrichCatalogItem(id: String, d: ScanDraft) {
+        val item = c.catalog.get(id) ?: return
+        val price = Prices.parse(d.priceText)
+        val updated = item.copy(
+            barcode = item.barcode ?: d.barcode.ifBlank { null },
+            internalCode = item.internalCode ?: d.internalCode.ifBlank { null },
+            priceCents = price ?: item.priceCents,
+            unitPrice = d.unitPrice ?: item.unitPrice,
+        )
+        if (updated != item) c.catalog.update(updated)
     }
 
     // ------------------------------------------------------------ Persistance
@@ -367,6 +407,10 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         handle[KEY_CATALOG] = s.draft.catalogId
         handle[KEY_SHELF] = s.draft.shelf
         handle[KEY_ADD_CATALOG] = s.draft.addToCatalog
+        handle[KEY_BARCODE] = s.draft.barcode
+        handle[KEY_CODE] = s.draft.internalCode
+        handle[KEY_PRICE] = s.draft.priceText
+        handle[KEY_UNIT_PRICE] = s.draft.unitPrice
     }
 
     private fun restore(): ScanUiState {
@@ -385,11 +429,15 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
             catalogId = handle.get<String>(KEY_CATALOG),
             shelf = handle.get<String>(KEY_SHELF).orEmpty(),
             addToCatalog = handle.get<Boolean>(KEY_ADD_CATALOG) ?: false,
+            barcode = handle.get<String>(KEY_BARCODE).orEmpty(),
+            internalCode = handle.get<String>(KEY_CODE).orEmpty(),
+            priceText = handle.get<String>(KEY_PRICE).orEmpty(),
+            unitPrice = handle.get<String>(KEY_UNIT_PRICE),
         )
         return ScanUiState(
             phase = phase,
             draft = draft,
-            analysis = if (phase == ScanPhase.VALIDATION && ocr.isNotBlank()) analyzer.analyze(ocr) else null,
+            label = if (phase == ScanPhase.VALIDATION && ocr.isNotBlank()) analyzer.analyze(ocr) else null,
             rapidMode = handle.get<Boolean>(KEY_RAPID) ?: true,
             sessionCount = handle.get<Int>(KEY_COUNT) ?: 0,
         )
@@ -413,6 +461,10 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         private const val KEY_CATALOG = "draft_catalog"
         private const val KEY_SHELF = "draft_shelf"
         private const val KEY_ADD_CATALOG = "draft_add_catalog"
+        private const val KEY_BARCODE = "draft_barcode"
+        private const val KEY_CODE = "draft_code"
+        private const val KEY_PRICE = "draft_price"
+        private const val KEY_UNIT_PRICE = "draft_unit_price"
         const val CATALOG_PHOTO_FOLDER = "catalog"
     }
 }
