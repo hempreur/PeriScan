@@ -1,6 +1,6 @@
 # PeriScanG20 – Scan et gestion des produits périssables
 
-Aux couleurs de l'enseigne G20 : rouge #ED1C24 et vert #00A651. Le logo G20, marque déposée, n'est pas reproduit.
+Aux couleurs de l'enseigne G20 (rouge #ED1C24, vert #00A651). L'icône et le logo G20 de l'en-tête sont les fichiers fournis par le magasin (PNG transparents, version claire et version sombre). Le titre « PeriScan » utilise Montserrat ExtraBold Italic (licence SIL OFL, voir `licenses/`).
 
 Application Android native (Kotlin, Jetpack Compose, Material 3) qui sert à scanner les étiquettes des produits périssables, à enregistrer leur DLC et à contrôler les dates de péremption par inventaire. Elle fonctionne entièrement hors connexion : il n'y a ni compte, ni serveur, ni abonnement, et les données restent sur le téléphone.
 

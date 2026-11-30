@@ -1,6 +1,6 @@
 package com.periscang20.app.ui.common
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,32 +42,43 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
+import com.periscang20.app.R
+import com.periscang20.app.ui.theme.BrandTitleFont
+import com.periscang20.app.ui.theme.LocalIsDarkTheme
 import com.periscang20.app.domain.model.ExpiryStatus
 import com.periscang20.app.ui.theme.BrandColors
 
-/** Logo PeriScanG20 dessiné en vectoriel (feuille + cadre de scan). */
+/**
+ * En-tête de marque : logo G20 (transparent) accolé au titre « PeriScan ».
+ * Le titre est noir en thème clair et blanc en thème sombre ; en thème sombre, la version
+ * du logo dont les parties noires sont passées en blanc est utilisée.
+ */
 @Composable
-fun AppLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    Canvas(modifier.size(size)) {
-        val w = this.size.width
-        drawRoundRect(BrandColors.Primary, cornerRadius = CornerRadius(w * 0.22f, w * 0.22f))
-        val leaf = Path().apply {
-            moveTo(w * 0.50f, w * 0.20f)
-            cubicTo(w * 0.70f, w * 0.26f, w * 0.80f, w * 0.44f, w * 0.75f, w * 0.60f)
-            cubicTo(w * 0.70f, w * 0.76f, w * 0.52f, w * 0.82f, w * 0.38f, w * 0.77f)
-            cubicTo(w * 0.33f, w * 0.60f, w * 0.36f, w * 0.36f, w * 0.50f, w * 0.20f)
-            close()
-        }
-        drawPath(leaf, Color.White)
-        drawLine(BrandColors.Green, Offset(w * 0.42f, w * 0.74f), Offset(w * 0.66f, w * 0.36f), strokeWidth = w * 0.045f)
-        val s = Stroke(width = w * 0.045f)
-        val c = w * 0.12f
-        val m = w * 0.1f
-        // Coins du cadre de scan
-        drawLine(Color.White, Offset(m, m), Offset(m + c, m), s.width); drawLine(Color.White, Offset(m, m), Offset(m, m + c), s.width)
-        drawLine(Color.White, Offset(w - m, m), Offset(w - m - c, m), s.width); drawLine(Color.White, Offset(w - m, m), Offset(w - m, m + c), s.width)
-        drawLine(Color.White, Offset(m, w - m), Offset(m + c, w - m), s.width); drawLine(Color.White, Offset(m, w - m), Offset(m, w - m - c), s.width)
-        drawLine(Color.White, Offset(w - m, w - m), Offset(w - m - c, w - m), s.width); drawLine(Color.White, Offset(w - m, w - m), Offset(w - m, w - m - c), s.width)
+fun BrandHeader(modifier: Modifier = Modifier, logoHeight: Dp = 44.dp, titleSize: TextUnit = 30.sp) {
+    val dark = LocalIsDarkTheme.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(if (dark) R.drawable.logo_g20_dark else R.drawable.logo_g20),
+            contentDescription = "G20 Supermarché",
+            modifier = Modifier.height(logoHeight),
+            contentScale = ContentScale.Fit,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "PeriScan",
+            fontFamily = BrandTitleFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontStyle = FontStyle.Italic,
+            fontSize = titleSize,
+            letterSpacing = 0.5.sp,
+            color = if (dark) Color.White else Color.Black,
+            maxLines = 1,
+        )
     }
 }
 

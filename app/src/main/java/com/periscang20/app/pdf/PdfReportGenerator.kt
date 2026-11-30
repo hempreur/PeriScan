@@ -62,6 +62,13 @@ class PdfReportGenerator(private val context: Context?) {
 
     // ---------------------------------------------------------------- Rendu
 
+    private val g20Logo: android.graphics.Bitmap? by lazy {
+        context?.let { runCatching { android.graphics.BitmapFactory.decodeResource(it.resources, com.periscang20.app.R.drawable.logo_g20) }.getOrNull() }
+    }
+    private val brandTypeface: Typeface? by lazy {
+        context?.let { runCatching { androidx.core.content.res.ResourcesCompat.getFont(it, com.periscang20.app.R.font.montserrat_extrabold_italic) }.getOrNull() }
+    }
+
     private val pageW = 595
     private val pageH = 842
     private val margin = 36f
@@ -279,9 +286,20 @@ class PdfReportGenerator(private val context: Context?) {
     }
 
     private fun drawBand(c: Canvas, input: Input) {
-        drawLogo(c, margin, margin, 34f)
-        c.drawText("PeriScanG20", margin + 44f, margin + 16f, paint(16f, true, green))
-        c.drawText("Contrôle des produits périssables", margin + 44f, margin + 30f, paint(8.5f, false, grey))
+        // Logo G20 (PNG transparent) + titre « PeriScan » en noir, police de la marque.
+        val logo = g20Logo
+        var x = margin
+        if (logo != null) {
+            val h = 34f
+            val w = h * logo.width / logo.height
+            c.drawBitmap(logo, null, RectF(margin, margin, margin + w, margin + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            x = margin + w + 8f
+        } else {
+            drawLogo(c, margin, margin, 34f)
+            x = margin + 44f
+        }
+        c.drawText("PeriScan", x, margin + 18f, paint(18f, true, Color.BLACK).apply { brandTypeface?.let { typeface = it } })
+        c.drawText("Contrôle des produits périssables", x, margin + 31f, paint(8.5f, false, grey))
         val right = paint(9f, true, Color.DKGRAY).apply { textAlign = Paint.Align.RIGHT }
         c.drawText(input.inventory.name, pageW - margin, margin + 16f, right)
         c.drawText(Formats.period(input.inventory.periodStart, input.inventory.periodEnd), pageW - margin, margin + 30f,

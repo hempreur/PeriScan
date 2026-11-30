@@ -52,7 +52,8 @@ import com.periscang20.app.backup.ImportMode
 import com.periscang20.app.data.settings.ThemeMode
 import com.periscang20.app.ui.common.ConfirmDialog
 import com.periscang20.app.ui.common.Formats
-import com.periscang20.app.ui.common.AppLogo
+import com.periscang20.app.ui.common.BrandHeader
+import androidx.compose.ui.unit.sp
 import com.periscang20.app.ui.common.AppTopBar
 import com.periscang20.app.ui.common.appViewModel
 
@@ -85,10 +86,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             val w = Modifier.fillMaxWidth().widthIn(max = 720.dp)
 
             Row(w, verticalAlignment = Alignment.CenterVertically) {
-                AppLogo(size = 44.dp)
-                Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("PeriScanG20", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    BrandHeader(logoHeight = 40.dp, titleSize = 26.sp)
                     Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · données stockées uniquement sur ce téléphone",
                         style = MaterialTheme.typography.bodySmall)
                 }

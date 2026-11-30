@@ -49,7 +49,8 @@ import com.periscang20.app.domain.ExpiryStatusCalculator
 import com.periscang20.app.ui.common.BigButton
 import com.periscang20.app.ui.common.EmptyState
 import com.periscang20.app.ui.common.Formats
-import com.periscang20.app.ui.common.AppLogo
+import com.periscang20.app.ui.common.BrandHeader
+import androidx.compose.ui.unit.sp
 import com.periscang20.app.ui.common.LoadingBox
 import com.periscang20.app.ui.common.StatTile
 import com.periscang20.app.ui.common.StatusDot
@@ -87,10 +88,8 @@ fun DashboardScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth().widthIn(max = 640.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppLogo(size = 48.dp)
-                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("PeriScanG20", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        BrandHeader(logoHeight = 46.dp, titleSize = 30.sp)
                         Text(
                             state.serviceName.ifBlank { "Contrôle des produits périssables" },
                             style = MaterialTheme.typography.bodySmall,
