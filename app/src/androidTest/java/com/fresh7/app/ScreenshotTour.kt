@@ -78,14 +78,14 @@ class ScreenshotTour {
 
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("LISTE DES PRODUITS"))
         rule.onNodeWithText("LISTE DES PRODUITS").performSemanticsAction(SemanticsActions.OnClick)
-        waitText("Liste des produits")
+        waitText("Produits")
         shot("02_liste_produits")
 
         rule.onNodeWithText("Jambon blanc 4 tranches").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Détail du produit")
         shot("03_detail_produit")
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
-        waitText("Liste des produits")
+        waitText("Produits")
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("GÉNÉRER LE PDF")
