@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.domain.DomainTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-30T17:20:38" hostname="runnervm3lb7s" time="0.014">
+  <properties/>
+  <testcase name="pdfPagination_headerNeverAloneAtBottom" classname="com.periscang20.app.domain.DomainTest" time="0.001"/>
+  <testcase name="csvEscaping_protectsSeparatorsAndFormulas" classname="com.periscang20.app.domain.DomainTest" time="0.001"/>
+  <testcase name="sort_byDlcThenScanOrder_specExample" classname="com.periscang20.app.domain.DomainTest" time="0.002"/>
+  <testcase name="grouping_byDlc_withCounts" classname="com.periscang20.app.domain.DomainTest" time="0.001"/>
+  <testcase name="status_usesPhoneDate_notScanDate" classname="com.periscang20.app.domain.DomainTest" time="0.0"/>
+  <testcase name="stats_areComputedOnRealData" classname="com.periscang20.app.domain.DomainTest" time="0.001"/>
+  <testcase name="pdfPagination_neverSplitsRows_andRepeatsHeaders" classname="com.periscang20.app.domain.DomainTest" time="0.004"/>
+  <testcase name="sameDlc_keepsScanOrder_evenWhenScanTimesAreEqual" classname="com.periscang20.app.domain.DomainTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

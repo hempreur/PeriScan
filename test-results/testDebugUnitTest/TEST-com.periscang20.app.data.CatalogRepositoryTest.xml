@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.data.CatalogRepositoryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-30T17:20:37" hostname="runnervm3lb7s" time="0.363">
+  <properties/>
+  <testcase name="duplicates_areDetectedBeforeAdding" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.071"/>
+  <testcase name="backup_includesBase_andLinks" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.071"/>
+  <testcase name="deletingCatalogItem_keepsScannedProducts" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.053"/>
+  <testcase name="recognition_byBarcode_isExact" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.043"/>
+  <testcase name="buildBase_thenRecognize_thenScanLinkedProduct" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.083"/>
+  <testcase name="unknownProduct_isAddedToBase_inSameTransaction" classname="com.periscang20.app.data.CatalogRepositoryTest" time="0.04"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

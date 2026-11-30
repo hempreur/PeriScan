@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.ocr.CatalogMatcherTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-30T17:20:38" hostname="runnervm3lb7s" time="0.012">
+  <properties/>
+  <testcase name="unknownProduct_isNotRecognized" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.005"/>
+  <testcase name="accentsAndCase_doNotMatter" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.002"/>
+  <testcase name="duplicateNames_areDetected" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.001"/>
+  <testcase name="tokens_ignoreRegulatoryWords" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.0"/>
+  <testcase name="sameProduct_withNewDate_isRecognized" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.001"/>
+  <testcase name="ocrErrors_areTolerated" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.001"/>
+  <testcase name="datesAndNumbersAlone_matchNothing" classname="com.periscang20.app.ocr.CatalogMatcherTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
