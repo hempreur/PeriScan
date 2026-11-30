@@ -68,7 +68,7 @@ class ShelfLabelAnalyzerTest {
     fun eanChecksum() {
         assertTrue(Ean.isValid("3270190207924"))
         assertTrue(Ean.isValid("20001230"))
-        assertTrue(Ean.isValid("761234567890"))
+        assertTrue(Ean.isValid("036000291452")) // UPC-A
         assertFalse(Ean.isValid("3270190207925"))
         assertFalse(Ean.isValid("ABC"))
     }
