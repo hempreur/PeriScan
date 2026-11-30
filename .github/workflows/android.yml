@@ -105,8 +105,13 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew --no-daemon connectedDebugAndroidTest > instrumented.log 2>&1 || (tail -200 instrumented.log; exit 1)
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: |
+            ./gradlew --no-daemon installDebug installDebugAndroidTest > instrumented.log 2>&1 || (tail -100 instrumented.log; exit 1)
+            adb shell pm grant com.fresh7.app.debug android.permission.CAMERA
+            adb shell am instrument -w com.fresh7.app.debug.test/androidx.test.runner.AndroidJUnitRunner | tee -a instrumented.log
+            mkdir -p screens; adb pull /sdcard/Android/data/com.fresh7.app.debug/files/screens screens || true
+            ! grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed" instrumented.log
       - name: Publier les journaux instrumentés
         if: always() && github.event_name == 'push'
         shell: bash
@@ -114,6 +119,7 @@ jobs:
           mkdir -p /tmp/ilogs
           cp instrumented.log /tmp/ilogs/ 2>/dev/null || echo "pas de log" > /tmp/ilogs/instrumented.log
           if [ -d app/build/outputs/androidTest-results ]; then cp -r app/build/outputs/androidTest-results /tmp/ilogs/; fi
+          if [ -d screens ]; then cp -r screens /tmp/ilogs/; fi
           echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/ilogs/STATUS
           cd /tmp/ilogs
           git init -q -b ci-logs-instrumented
