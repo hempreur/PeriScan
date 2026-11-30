@@ -62,7 +62,7 @@ class ScreenshotTour {
                 "Beurre" to "Crèmerie", "Poulet" to "Traiteur", "Salade" to "Traiteur", "Lait" to "Crèmerie", "Steak" to "Boucherie LS")
             val inv = c.inventories.create("CONTRÔLE SEMAINE 49", today.minusDays(2), today.plusDays(4))
             c.settings.setActiveInventory(inv.id)
-            c.settings.setServiceName("Magasin Centre – Rayon frais")
+            c.settings.addUser("Sophie – Crèmerie"); c.settings.addUser("Julien – Rayon frais")
             val items = listOf(
                 "Yaourt nature x4" to 3L, "Jambon blanc 4 tranches" to 1L, "Fromage de chèvre" to 3L,
                 "Crème fraîche épaisse" to 1L, "Beurre doux 250 g" to 2L, "Poulet rôti" to -1L,

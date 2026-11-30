@@ -19,6 +19,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -58,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.periscang20.app.ui.common.AppTopBar
 import com.periscang20.app.ui.common.appViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val vm = appViewModel { c, _ -> SettingsViewModel(c) }
@@ -65,7 +81,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     val b by vm.backup.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
-    var serviceName by rememberSaveable(s.serviceName) { mutableStateOf(s.serviceName) }
+    var newUser by rememberSaveable { mutableStateOf("") }
+    var usersMenu by remember { mutableStateOf(false) }
+    var confirmRemoveUser by rememberSaveable { mutableStateOf<String?>(null) }
     var includePhotos by rememberSaveable { mutableStateOf(true) }
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
 
@@ -95,14 +113,68 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             Section("Service", w) {
-                OutlinedTextField(
-                    serviceName, { serviceName = it.take(60) },
-                    label = { Text("Nom de l'utilisateur ou du service") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Affiché sur le tableau de bord et dans les rapports PDF.") },
-                )
-                if (serviceName != s.serviceName) {
-                    TextButton(onClick = { vm.setServiceName(serviceName) }) { Text("Enregistrer le nom") }
+                // Utilisateur courant : choix dans la liste enregistrée.
+                ExposedDropdownMenuBox(expanded = usersMenu, onExpandedChange = { if (s.users.isNotEmpty()) usersMenu = it }) {
+                    OutlinedTextField(
+                        value = s.serviceName.ifBlank { if (s.users.isEmpty()) "Aucun utilisateur enregistré" else "Choisir un utilisateur" },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Utilisateur actuel") },
+                        leadingIcon = { Icon(Icons.Filled.Person, null) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = usersMenu) },
+                        supportingText = { Text("Affiché sur le tableau de bord et dans les rapports PDF.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(expanded = usersMenu, onDismissRequest = { usersMenu = false }) {
+                        s.users.forEach { u ->
+                            DropdownMenuItem(
+                                text = { Text(u, fontWeight = if (u == s.serviceName) FontWeight.Bold else FontWeight.Normal) },
+                                leadingIcon = { if (u == s.serviceName) Icon(Icons.Filled.Check, null) },
+                                onClick = { vm.selectUser(u); usersMenu = false },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                            )
+                        }
+                    }
+                }
+                // Ajout d'un utilisateur
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newUser,
+                        onValueChange = { newUser = it.take(60) },
+                        label = { Text("Nouvel utilisateur") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { if (newUser.isNotBlank()) { vm.addUser(newUser); newUser = "" } }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(
+                        onClick = { vm.addUser(newUser); newUser = "" },
+                        enabled = newUser.isNotBlank(),
+                        modifier = Modifier.heightIn(min = 56.dp),
+                    ) { Icon(Icons.Filled.PersonAdd, "Ajouter l'utilisateur") }
+                }
+                // Liste des utilisateurs enregistrés (retrait possible)
+                if (s.users.isNotEmpty()) {
+                    Text("Utilisateurs enregistrés (${s.users.size})", style = MaterialTheme.typography.labelLarge)
+                    s.users.forEach { u ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (u == s.serviceName) Icons.Filled.CheckCircle else Icons.Filled.Person, null,
+                                tint = if (u == s.serviceName) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                u, modifier = Modifier.weight(1f),
+                                fontWeight = if (u == s.serviceName) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            if (u != s.serviceName) TextButton(onClick = { vm.selectUser(u) }) { Text("Choisir") }
+                            IconButton(onClick = { confirmRemoveUser = u }) {
+                                Icon(Icons.Filled.Delete, "Retirer $u", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -192,6 +264,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = vm::cancelImport) { Text(if (p.isValid) "Annuler" else "Fermer") } },
+        )
+    }
+    confirmRemoveUser?.let { u ->
+        ConfirmDialog(
+            title = "Retirer cet utilisateur ?",
+            message = "« $u » sera retiré de la liste. Les inventaires et rapports déjà créés ne sont pas modifiés.",
+            confirmLabel = "Retirer",
+            destructive = true,
+            onConfirm = { vm.removeUser(u); confirmRemoveUser = null },
+            onDismiss = { confirmRemoveUser = null },
         )
     }
     if (confirmReplace) {

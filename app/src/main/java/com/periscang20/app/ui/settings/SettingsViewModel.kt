@@ -31,7 +31,17 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     private val _backup = MutableStateFlow(BackupUiState())
     val backup: StateFlow<BackupUiState> = _backup.asStateFlow()
 
-    fun setServiceName(v: String) = viewModelScope.launch { c.settings.setServiceName(v) }
+    fun selectUser(v: String) = viewModelScope.launch { c.settings.selectUser(v) }
+    fun removeUser(v: String) = viewModelScope.launch {
+        c.settings.removeUser(v)
+        _backup.update { it.copy(message = "Utilisateur « $v » retiré.") }
+    }
+    fun addUser(v: String) = viewModelScope.launch {
+        val ok = c.settings.addUser(v)
+        _backup.update {
+            it.copy(message = if (ok) "Utilisateur « ${v.trim()} » ajouté et sélectionné." else "Ce nom est vide ou existe déjà.")
+        }
+    }
     fun setNearDays(v: Int) = viewModelScope.launch { c.settings.setNearDays(v) }
     fun setRapidScan(v: Boolean) = viewModelScope.launch { c.settings.setRapidScan(v) }
     fun setAutoDetect(v: Boolean) = viewModelScope.launch { c.settings.setAutoDetect(v) }

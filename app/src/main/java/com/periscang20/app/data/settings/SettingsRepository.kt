@@ -18,7 +18,10 @@ import java.io.IOException
 enum class ThemeMode(val label: String) { SYSTEM("Selon le système"), LIGHT("Clair"), DARK("Sombre") }
 
 data class AppSettings(
+    /** Utilisateur (ou service) actuellement sélectionné : affiché au tableau de bord et dans les PDF. */
     val serviceName: String = "",
+    /** Utilisateurs enregistrés, dans l'ordre d'ajout. */
+    val users: List<String> = emptyList(),
     val nearDays: Int = 2,
     val rapidScan: Boolean = true,
     val autoDetect: Boolean = false,
@@ -33,6 +36,11 @@ data class AppSettings(
     val lastShelf: String = "",
 )
 
+private const val USER_SEPARATOR = '\u001F'
+private fun encodeUsers(list: List<String>): String = list.joinToString(USER_SEPARATOR.toString())
+private fun decodeUsers(raw: String?): List<String> =
+    raw?.split(USER_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "periscang20_settings")
 
 /** Paramètres conservés localement (DataStore). */
@@ -41,6 +49,7 @@ class SettingsRepository(context: Context) {
 
     private object Keys {
         val serviceName = stringPreferencesKey("service_name")
+        val users = stringPreferencesKey("users")
         val nearDays = intPreferencesKey("near_days")
         val rapidScan = booleanPreferencesKey("rapid_scan")
         val autoDetect = booleanPreferencesKey("auto_detect")
@@ -59,6 +68,8 @@ class SettingsRepository(context: Context) {
             val d = AppSettings()
             AppSettings(
                 serviceName = p[Keys.serviceName] ?: d.serviceName,
+                // Migration : un nom saisi avant la liste devient le premier utilisateur.
+                users = decodeUsers(p[Keys.users]).ifEmpty { listOfNotNull(p[Keys.serviceName]?.takeIf { it.isNotBlank() }) },
                 nearDays = (p[Keys.nearDays] ?: d.nearDays).coerceIn(0, 60),
                 rapidScan = p[Keys.rapidScan] ?: d.rapidScan,
                 autoDetect = p[Keys.autoDetect] ?: d.autoDetect,
@@ -75,6 +86,38 @@ class SettingsRepository(context: Context) {
     suspend fun current(): AppSettings = settings.first()
 
     suspend fun setServiceName(v: String) = store.edit { it[Keys.serviceName] = v.trim() }
+
+    /** Sélectionne l'utilisateur courant (doit faire partie de la liste). */
+    suspend fun selectUser(name: String) = store.edit { it[Keys.serviceName] = name.trim() }
+
+    /**
+     * Ajoute un utilisateur à la liste et le sélectionne. Retourne false si le nom est vide
+     * ou déjà présent (sans tenir compte des majuscules).
+     */
+    suspend fun addUser(name: String): Boolean {
+        val n = name.trim().replace(Regex("\\s+"), " ").take(60)
+        if (n.isEmpty()) return false
+        var added = false
+        store.edit { p ->
+            val list = currentUsers(p)
+            if (list.none { it.equals(n, ignoreCase = true) }) {
+                p[Keys.users] = encodeUsers(list + n)
+                p[Keys.serviceName] = n
+                added = true
+            }
+        }
+        return added
+    }
+
+    /** Retire un utilisateur ; si c'était l'utilisateur courant, le premier restant est sélectionné. */
+    suspend fun removeUser(name: String) = store.edit { p ->
+        val list = currentUsers(p).filterNot { it == name }
+        p[Keys.users] = encodeUsers(list)
+        if (p[Keys.serviceName] == name) p[Keys.serviceName] = list.firstOrNull().orEmpty()
+    }
+
+    private fun currentUsers(p: Preferences): List<String> =
+        decodeUsers(p[Keys.users]).ifEmpty { listOfNotNull(p[Keys.serviceName]?.takeIf { it.isNotBlank() }) }
     suspend fun setNearDays(v: Int) = store.edit { it[Keys.nearDays] = v.coerceIn(0, 60) }
     suspend fun setRapidScan(v: Boolean) = store.edit { it[Keys.rapidScan] = v }
     suspend fun setAutoDetect(v: Boolean) = store.edit { it[Keys.autoDetect] = v }
