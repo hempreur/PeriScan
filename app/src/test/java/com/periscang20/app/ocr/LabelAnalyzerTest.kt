@@ -11,7 +11,7 @@ import java.time.LocalDate
 /** Tests n°8 et n°9 du cahier des charges : détection des dates OCR, plusieurs dates par étiquette. */
 class LabelAnalyzerTest {
     private val today = LocalDate.of(2026, 11, 30)
-    private val analyzer = LabelAnalyzer { today }
+    private val analyzer = LabelAnalyzer({ today })
 
     @Test
     fun dlcWithKeyword_isProposed_andNameExtracted() {

@@ -76,7 +76,7 @@ class PdfAndOcrInstrumentedTest {
         val engine = TextRecognizerEngine()
         val text = engine.recognize(bmp)
         engine.close()
-        val analysis = LabelAnalyzer { LocalDate.of(2026, 11, 30) }.analyze(text)
+        val analysis = LabelAnalyzer({ LocalDate.of(2026, 11, 30) }).analyze(text)
         assertEquals("Texte lu : $text", LocalDate.of(2026, 12, 5), analysis.proposed?.date)
         assertEquals(DateType.DLC, analysis.proposed?.type)
         assertTrue("Nom lu : ${analysis.productName}", analysis.productName?.contains("JAMBON", ignoreCase = true) == true)
