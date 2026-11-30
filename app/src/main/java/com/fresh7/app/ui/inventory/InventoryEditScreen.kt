@@ -78,7 +78,8 @@ fun InventoryEditScreen(onDone: () -> Unit) {
             Text("PÉRIODE DE GESTION", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = w)
             Row(w, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { picker = "start" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-X, style = MaterialTheme.typography.labelSmall)
+                    Column {
+                        Text("Début", style = MaterialTheme.typography.labelSmall)
                         Text(Formats.date(s.start), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
