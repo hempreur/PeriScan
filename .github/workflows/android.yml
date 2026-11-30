@@ -84,6 +84,7 @@ jobs:
           cp build.log /tmp/ci-logs/build.log 2>/dev/null || echo "pas de log" > /tmp/ci-logs/build.log
           grep -E "^e: |error:|FAILED|BUILD (SUCCESSFUL|FAILED)|tests completed|Exception" build.log | head -300 > /tmp/ci-logs/summary.txt || true
           if [ -d app/build/test-results ]; then cp -r app/build/test-results /tmp/ci-logs/test-results; fi
+          if [ -d app/schemas ]; then cp -r app/schemas /tmp/ci-logs/schemas; fi
           echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/ci-logs/STATUS
           cd /tmp/ci-logs
           git init -q -b ci-logs
