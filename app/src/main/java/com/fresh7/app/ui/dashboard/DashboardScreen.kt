@@ -193,7 +193,7 @@ fun DashboardScreen(
                 items(state.stats.perDate, key = { it.first.toEpochDay() }) { (date, count) ->
                     val status = ExpiryStatusCalculator.status(date, today, state.nearDays)
                     Card(
-                        Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(min = 52.dp),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(min = 52.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         onClick = { onProducts(inv.id) },
                     ) {
