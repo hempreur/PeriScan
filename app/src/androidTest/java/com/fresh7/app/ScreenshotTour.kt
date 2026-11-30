@@ -101,7 +101,7 @@ class ScreenshotTour {
         Thread.sleep(3000)
         shot("05_scanner")
         rule.onNodeWithContentDescription("Saisie manuelle").performSemanticsAction(SemanticsActions.OnClick)
-        waitText("VALIDATION DU PRODUIT")
+        waitText("VALIDATION")
         shot("06_validation")
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Quitter", substring = true)
