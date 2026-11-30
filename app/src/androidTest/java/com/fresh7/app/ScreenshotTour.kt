@@ -112,7 +112,7 @@ class ScreenshotTour {
         rule.onNodeWithText("HISTORIQUE DES INVENTAIRES").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Historique des inventaires")
         shot("07_historique")
-        rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Nouvel inventaire"))).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Nouvel inventaire")), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         waitText("CRÉER L'INVENTAIRE")
         shot("08_nouvel_inventaire")
         rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
