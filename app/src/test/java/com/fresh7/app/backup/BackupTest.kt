@@ -76,7 +76,7 @@ class BackupTest {
     }
 
     @Test
-    fun roundTrip_preservesEverything_includingOrderAndPhotos() = runBlocking {
+    fun roundTrip_preservesEverything_includingOrderAndPhotos() = runBlocking<Unit> {
         val invId = seed()
         val zip = exportZip()
         val manager = BackupManager(target, PhotoStore(dstFiles), context.cacheDir)
@@ -99,7 +99,7 @@ class BackupTest {
     }
 
     @Test
-    fun merge_skipsInventoriesAlreadyPresent_noDuplicateIds() = runBlocking {
+    fun merge_skipsInventoriesAlreadyPresent_noDuplicateIds() = runBlocking<Unit> {
         seed()
         val zip = exportZip()
         val manager = BackupManager(target, PhotoStore(dstFiles), context.cacheDir)
@@ -113,7 +113,7 @@ class BackupTest {
     }
 
     @Test
-    fun replace_overwritesExistingData() = runBlocking {
+    fun replace_overwritesExistingData() = runBlocking<Unit> {
         seed()
         val zip = exportZip()
         val other = InventoryRepository(target, null).create("ANCIEN", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 7))
@@ -125,7 +125,7 @@ class BackupTest {
     }
 
     @Test
-    fun corruptedJson_isRejectedByChecksum_andNothingWritten() = runBlocking {
+    fun corruptedJson_isRejectedByChecksum_andNothingWritten() = runBlocking<Unit> {
         seed()
         val zip = exportZip()
         // Modifie backup.json sans mettre à jour checksum.txt

@@ -57,7 +57,7 @@ class RepositoryTest {
     )
 
     @Test
-    fun t01_createInventory() = runBlocking {
+    fun t01_createInventory() = runBlocking<Unit> {
         val inv = inventories.create("CONTRÔLE SEMAINE 49", start, end)
         val stored = inventories.get(inv.id)!!
         assertEquals("CONTRÔLE SEMAINE 49", stored.name)
@@ -68,7 +68,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t02_updatePeriod_neverChangesDlc() = runBlocking {
+    fun t02_updatePeriod_neverChangesDlc() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val p = products.add(inv.id, item("Beurre", "2026-12-04"))
         inventories.updatePeriod(inv.id, LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 14))
@@ -82,7 +82,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t03_t05_multipleProducts_scanOrderIsIncreasingPerInventory() = runBlocking {
+    fun t03_t05_multipleProducts_scanOrderIsIncreasingPerInventory() = runBlocking<Unit> {
         val a = inventories.create("A", start, end)
         val b = inventories.create("B", start, end)
         val orders = (1..10).map { products.add(a.id, item("P$it", "2026-12-0${(it % 7) + 1}")).scanOrder }
@@ -93,7 +93,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t04_identicalProducts_areNeverMerged() = runBlocking {
+    fun t04_identicalProducts_areNeverMerged() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val p1 = products.add(inv.id, item("Yaourt nature", "2026-12-05", "YAOURT DLC 05/12/2026"))
         val p2 = products.add(inv.id, item("Yaourt nature", "2026-12-05", "YAOURT DLC 05/12/2026"))
@@ -103,7 +103,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t06_t07_sortedByDlcThenScanOrder_specExample() = runBlocking {
+    fun t06_t07_sortedByDlcThenScanOrder_specExample() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         products.add(inv.id, item("Yaourt nature", "2026-12-05"))
         products.add(inv.id, item("Jambon blanc", "2026-12-03"))
@@ -117,7 +117,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t10_t11_manualDlc_thenModification_resorts() = runBlocking {
+    fun t10_t11_manualDlc_thenModification_resorts() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val a = products.add(inv.id, item("A", "2026-12-03"))
         products.add(inv.id, item("B", "2026-12-04"))
@@ -129,7 +129,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t12_delete_keepsOtherOrders_andNeverReusesNumbers() = runBlocking {
+    fun t12_delete_keepsOtherOrders_andNeverReusesNumbers() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val list = (1..4).map { products.add(inv.id, item("P$it", "2026-12-05")) }
         products.delete(list[1])
@@ -141,7 +141,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t13_dataPersistsAfterRestart() = runBlocking {
+    fun t13_dataPersistsAfterRestart() = runBlocking<Unit> {
         val name = "persist_test.db"
         context.deleteDatabase(name)
         val first = Room.databaseBuilder(context, Fresh7Database::class.java, name).allowMainThreadQueries().build()
@@ -158,7 +158,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun t16_outOfPeriodDlc_isStoredUnchanged() = runBlocking {
+    fun t16_outOfPeriodDlc_isStoredUnchanged() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val before = products.add(inv.id, item("Avant", "2026-11-20"))
         val after = products.add(inv.id, item("Après", "2027-01-15"))
@@ -168,7 +168,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun completedInventory_isLocked_untilReopened() = runBlocking {
+    fun completedInventory_isLocked_untilReopened() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val p = products.add(inv.id, item("A", "2026-12-03"))
         inventories.complete(inv.id)
@@ -185,7 +185,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun deleteInventory_cascadesToProducts() = runBlocking {
+    fun deleteInventory_cascadesToProducts() = runBlocking<Unit> {
         val inv = inventories.create("A", start, end)
         val p = products.add(inv.id, item("A", "2026-12-03"))
         inventories.delete(inv.id)

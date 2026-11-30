@@ -36,7 +36,7 @@ class PdfAndOcrInstrumentedTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun multiPagePdf_fromDatabase() = runBlocking {
+    fun multiPagePdf_fromDatabase() = runBlocking<Unit> {
         val db = Room.inMemoryDatabaseBuilder(context, Fresh7Database::class.java).build()
         val inv = InventoryRepository(db, null).create("TEST PDF", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7))
         val repo = ProductRepository(db, null)
@@ -63,7 +63,7 @@ class PdfAndOcrInstrumentedTest {
     }
 
     @Test
-    fun realOcr_readsDlcFromRenderedLabel() = runBlocking {
+    fun realOcr_readsDlcFromRenderedLabel() = runBlocking<Unit> {
         val bmp = Bitmap.createBitmap(1400, 520, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.WHITE)
