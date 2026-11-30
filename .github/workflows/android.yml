@@ -28,13 +28,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Cache des images Android de Robolectric (évite les refus « 429 » de Maven Central).
+      - name: Cache Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-4.14.1-sdk34
+
       - name: Compiler l'APK debug et lancer les tests unitaires
         id: gradle
         shell: bash
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee build.log; then exit 0; fi
+            # Nouvel essai uniquement si l'échec vient du téléchargement Robolectric (réseau), pas du code.
+            if grep -q "Failed to fetch maven artifact" build.log; then echo "Téléchargement Robolectric refusé, nouvel essai dans 60 s"; sleep 60; else exit 1; fi
+          done
+          exit 1
 
       - name: Envoyer l'APK en artefact
         if: success()
