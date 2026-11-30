@@ -89,7 +89,7 @@ fun DashboardScreen(
             item {
                 Row(Modifier.fillMaxWidth().widthIn(max = 640.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        BrandHeader(logoHeight = 46.dp, titleSize = 30.sp)
+                        BrandHeader(logoHeight = 40.dp, titleSize = 26.sp)
                         Text(
                             state.serviceName.ifBlank { "Contrôle des produits périssables" },
                             style = MaterialTheme.typography.bodySmall,

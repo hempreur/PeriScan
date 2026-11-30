@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -107,9 +108,9 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Section("Alertes DLC", w) {
                 Text("Une DLC est « proche » si elle arrive dans les ${s.nearDays} prochain(s) jour(s).")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(1, 2, 3, 5, 7).forEach { d ->
-                        FilterChip(selected = s.nearDays == d, onClick = { vm.setNearDays(d) }, label = { Text("$d j") })
+                        FilterChip(selected = s.nearDays == d, onClick = { vm.setNearDays(d) }, label = { Text("$d j", maxLines = 1) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {

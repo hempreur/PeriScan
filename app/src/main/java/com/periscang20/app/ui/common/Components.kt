@@ -78,6 +78,7 @@ fun BrandHeader(modifier: Modifier = Modifier, logoHeight: Dp = 44.dp, titleSize
             letterSpacing = 0.5.sp,
             color = if (dark) Color.White else Color.Black,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }
