@@ -1,4 +1,4 @@
-# FRESH7 – Scan et gestion des produits périssables
+# PeriScanG20 – Scan et gestion des produits périssables
 
 Application Android native (Kotlin, Jetpack Compose, Material 3) qui sert à scanner les étiquettes des produits périssables, à enregistrer leur DLC et à contrôler les dates de péremption par inventaire. Elle fonctionne entièrement hors connexion : il n'y a ni compte, ni serveur, ni abonnement, et les données restent sur le téléphone.
 
@@ -6,9 +6,9 @@ Application Android native (Kotlin, Jetpack Compose, Material 3) qui sert à sca
 
 Chaque commit poussé sur `main` est compilé automatiquement par GitHub Actions.
 
-- **APK debug** : page [Releases → `debug-latest`](../../releases/tag/debug-latest), fichier `FRESH7-debug.apk`.
+- **APK debug** : page [Releases → `debug-latest`](../../releases/tag/debug-latest), fichier `PeriScanG20-debug.apk`.
 - Sur le téléphone : ouvrez le fichier, puis autorisez l'installation depuis cette source si Android le demande.
-- L'APK debug a l'identifiant `com.fresh7.app.debug`. Il peut donc cohabiter avec une future version release.
+- L'APK debug a l'identifiant `com.periscang20.app.debug`. Il peut donc cohabiter avec une future version release.
 
 ## Fonctionnalités
 
@@ -48,13 +48,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 1. Créez une clé (à conserver précieusement, en dehors du dépôt) :
    ```bash
-   keytool -genkeypair -v -keystore fresh7-release.jks -alias fresh7 -keyalg RSA -keysize 2048 -validity 10000
+   keytool -genkeypair -v -keystore periscang20-release.jks -alias periscang20 -keyalg RSA -keysize 2048 -validity 10000
    ```
 2. Créez `keystore.properties` à la racine du projet. Ce fichier est ignoré par git.
    ```properties
-   storeFile=fresh7-release.jks
+   storeFile=periscang20-release.jks
    storePassword=...
-   keyAlias=fresh7
+   keyAlias=periscang20
    keyPassword=...
    ```
 3. Lancez `./gradlew assembleRelease`. L'APK signé est produit dans `app/build/outputs/apk/release/`.
@@ -62,7 +62,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Architecture
 
 ```
-app/src/main/java/com/fresh7/app/
+app/src/main/java/com/periscang20/app/
 ├── AppContainer.kt        Injection de dépendances manuelle
 ├── domain/                Modèles, règle de tri, calcul des états et statistiques
 ├── data/db/               Room : entités, DAO, transactions, base

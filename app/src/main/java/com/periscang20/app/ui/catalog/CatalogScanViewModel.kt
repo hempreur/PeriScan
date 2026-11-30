@@ -1,0 +1,237 @@
+package com.periscang20.app.ui.catalog
+
+import android.graphics.Bitmap
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.periscang20.app.AppContainer
+import com.periscang20.app.domain.model.CatalogItem
+import com.periscang20.app.domain.model.DateType
+import com.periscang20.app.ocr.CatalogMatch
+import com.periscang20.app.ocr.LabelAnalyzer
+import com.periscang20.app.ui.scan.ScanPhase
+import com.periscang20.app.ui.scan.ScanViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+data class CatalogDraft(
+    val name: String = "",
+    val ocrText: String = "",
+    val shelf: String = "",
+    val dateType: DateType = DateType.DLC,
+    val photoPath: String? = null,
+    val nameDetected: Boolean = false,
+)
+
+data class CatalogScanState(
+    val phase: ScanPhase = ScanPhase.CAMERA,
+    val draft: CatalogDraft = CatalogDraft(),
+    /** Fiches existantes très proches (doublon probable). */
+    val duplicates: List<CatalogMatch> = emptyList(),
+    val sessionCount: Int = 0,
+    val saving: Boolean = false,
+    val errorText: String? = null,
+)
+
+/**
+ * Constitution de la base produits : chaque étiquette scannée devient une fiche de
+ * référence (nom, rayon, texte OCR, photo). Le rayon saisi est conservé pour enchaîner
+ * toutes les étiquettes d'un même rayon. Les doublons probables sont signalés.
+ */
+class CatalogScanViewModel(private val c: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
+    private val analyzer = LabelAnalyzer { c.today.value }
+    private val _state = MutableStateFlow(restore())
+    val state: StateFlow<CatalogScanState> = _state.asStateFlow()
+
+    val catalogCount: StateFlow<Int> = c.catalog.observeCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val shelves: StateFlow<List<String>> = c.catalog.observeShelves().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    /** Rayon en cours (repris d'une étiquette à l'autre). */
+    private var currentShelf: String = handle.get<String>(KEY_CURRENT_SHELF).orEmpty()
+
+    init {
+        if (!handle.contains(KEY_CURRENT_SHELF)) {
+            viewModelScope.launch { currentShelf = c.settings.current().lastShelf; handle[KEY_CURRENT_SHELF] = currentShelf }
+        }
+    }
+
+    fun onCaptured(bitmap: Bitmap) {
+        if (_state.value.phase != ScanPhase.CAMERA) return
+        _state.update { it.copy(phase = ScanPhase.PROCESSING) }
+        viewModelScope.launch {
+            var warning: String? = null
+            val text = try {
+                withContext(Dispatchers.Default) { c.textRecognizer.recognize(bitmap) }
+            } catch (e: Exception) {
+                warning = "La reconnaissance du texte a échoué : saisissez le nom du produit."
+                ""
+            }
+            val analysis = withContext(Dispatchers.Default) { analyzer.analyze(text) }
+            val photo = if (c.settings.current().savePhotos) {
+                try {
+                    c.photoStore.save(ScanViewModel.CATALOG_PHOTO_FOLDER, bitmap)
+                } catch (e: IOException) {
+                    warning = "Photo non enregistrée : ${e.message}"; null
+                }
+            } else null
+            if (!analysis.hasText && warning == null) warning = "Aucun texte reconnu. Recommencez ou saisissez le nom."
+            val name = analysis.productName.orEmpty()
+            val draft = CatalogDraft(
+                name = name,
+                ocrText = analysis.ocrText,
+                shelf = currentShelf,
+                dateType = if (analysis.proposed?.type == DateType.DDM) DateType.DDM else DateType.DLC,
+                photoPath = photo,
+                nameDetected = name.isNotEmpty(),
+            )
+            val dups = if (name.isNotEmpty() || analysis.hasText) c.catalog.similarTo(name, analysis.ocrText) else emptyList()
+            _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning) }
+            persist()
+        }
+    }
+
+    fun onCaptureFailed(message: String) {
+        _state.update { it.copy(phase = ScanPhase.CAMERA) }
+        _messages.tryEmit(message)
+    }
+
+    fun manualEntry() {
+        _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = CatalogDraft(shelf = currentShelf), duplicates = emptyList(), errorText = null) }
+        persist()
+    }
+
+    fun setName(v: String) = updateDraft { it.copy(name = v) }
+    fun setOcr(v: String) = updateDraft { it.copy(ocrText = v) }
+    fun setShelf(v: String) = updateDraft { it.copy(shelf = v.take(40)) }
+    fun setDateType(t: DateType) = updateDraft { it.copy(dateType = t) }
+
+    /** Recherche les doublons après une correction du nom. */
+    fun checkDuplicates() = viewModelScope.launch {
+        val d = _state.value.draft
+        if (d.name.isBlank()) return@launch
+        val dups = c.catalog.similarTo(d.name, d.ocrText)
+        _state.update { it.copy(duplicates = dups) }
+    }
+
+    fun cancel() {
+        _state.value.draft.photoPath?.let { c.photoStore.delete(it) }
+        _state.update { it.copy(phase = ScanPhase.CAMERA, draft = CatalogDraft(), duplicates = emptyList(), errorText = null) }
+        persist()
+    }
+
+    /** Ajoute la fiche à la base (même si un doublon probable existe, après confirmation de l'UI). */
+    fun save() {
+        val d = _state.value.draft
+        if (_state.value.saving) return
+        if (d.name.isBlank()) { _state.update { it.copy(errorText = "Indiquez le nom du produit.") }; return }
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            try {
+                val item = c.catalog.add(d.name, d.ocrText, d.shelf, d.dateType, d.photoPath)
+                rememberShelf(d.shelf)
+                finish("« ${item.name} » ajouté à la base" + (item.shelf?.let { " (rayon $it)" } ?: "") + ".")
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false, errorText = "Enregistrement impossible : ${e.message}") }
+            }
+        }
+    }
+
+    /** Met à jour une fiche existante avec cette étiquette (nouveau texte OCR et photo). */
+    fun updateExisting(item: CatalogItem) {
+        val d = _state.value.draft
+        if (_state.value.saving) return
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            try {
+                val oldPhoto = item.photoPath
+                c.catalog.update(
+                    item.copy(
+                        ocrText = d.ocrText.ifBlank { item.ocrText },
+                        shelf = d.shelf.ifBlank { item.shelf.orEmpty() },
+                        photoPath = d.photoPath ?: item.photoPath,
+                    ),
+                )
+                if (d.photoPath != null && oldPhoto != null && oldPhoto != d.photoPath) c.photoStore.delete(oldPhoto)
+                rememberShelf(d.shelf)
+                finish("Fiche « ${item.name} » mise à jour.", counted = false)
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false, errorText = "Mise à jour impossible : ${e.message}") }
+            }
+        }
+    }
+
+    /** Étiquette déjà présente : on l'ignore (photo supprimée) et on passe à la suivante. */
+    fun skipDuplicate() {
+        cancel()
+        _messages.tryEmit("Étiquette ignorée : déjà dans la base.")
+    }
+
+    private suspend fun rememberShelf(shelf: String) {
+        currentShelf = shelf.trim()
+        handle[KEY_CURRENT_SHELF] = currentShelf
+        c.settings.setLastShelf(currentShelf)
+    }
+
+    private fun finish(message: String, counted: Boolean = true) {
+        val count = _state.value.sessionCount + if (counted) 1 else 0
+        handle[KEY_COUNT] = count
+        _state.update { CatalogScanState(sessionCount = count) }
+        persist()
+        _messages.tryEmit(message)
+    }
+
+    private fun updateDraft(change: (CatalogDraft) -> CatalogDraft) {
+        _state.update { it.copy(draft = change(it.draft), errorText = null) }
+        persist()
+    }
+
+    private fun persist() {
+        val s = _state.value
+        handle[KEY_PHASE] = if (s.phase == ScanPhase.PROCESSING) ScanPhase.CAMERA.name else s.phase.name
+        handle[KEY_NAME] = s.draft.name
+        handle[KEY_OCR] = s.draft.ocrText
+        handle[KEY_SHELF] = s.draft.shelf
+        handle[KEY_TYPE] = s.draft.dateType.name
+        handle[KEY_PHOTO] = s.draft.photoPath
+    }
+
+    private fun restore(): CatalogScanState {
+        val phase = handle.get<String>(KEY_PHASE)?.let { runCatching { ScanPhase.valueOf(it) }.getOrNull() } ?: ScanPhase.CAMERA
+        return CatalogScanState(
+            phase = phase,
+            draft = CatalogDraft(
+                name = handle.get<String>(KEY_NAME).orEmpty(),
+                ocrText = handle.get<String>(KEY_OCR).orEmpty(),
+                shelf = handle.get<String>(KEY_SHELF).orEmpty(),
+                dateType = handle.get<String>(KEY_TYPE)?.let { runCatching { DateType.valueOf(it) }.getOrNull() } ?: DateType.DLC,
+                photoPath = handle.get<String>(KEY_PHOTO),
+            ),
+            sessionCount = handle.get<Int>(KEY_COUNT) ?: 0,
+        )
+    }
+
+    companion object {
+        private const val KEY_PHASE = "cat_phase"
+        private const val KEY_NAME = "cat_name"
+        private const val KEY_OCR = "cat_ocr"
+        private const val KEY_SHELF = "cat_shelf"
+        private const val KEY_TYPE = "cat_type"
+        private const val KEY_PHOTO = "cat_photo"
+        private const val KEY_COUNT = "cat_count"
+        private const val KEY_CURRENT_SHELF = "cat_current_shelf"
+    }
+}

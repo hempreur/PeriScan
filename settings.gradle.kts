@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FRESH7"
+rootProject.name = "PeriScanG20"
 include(":app")

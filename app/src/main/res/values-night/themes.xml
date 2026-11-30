@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Fresh7" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.PeriScanG20" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@color/fresh_dark_green</item>
     </style>
 </resources>

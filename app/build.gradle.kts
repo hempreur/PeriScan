@@ -15,11 +15,11 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.fresh7.app"
+    namespace = "com.periscang20.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.fresh7.app"
+        applicationId = "com.periscang20.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
