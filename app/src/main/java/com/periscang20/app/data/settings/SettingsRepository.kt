@@ -34,6 +34,12 @@ data class AppSettings(
     val offerAddToCatalog: Boolean = true,
     /** Dernier rayon saisi (repris pour enchaîner les étiquettes d'un même rayon). */
     val lastShelf: String = "",
+    /** Mode launcher : PeriScan remplace l'écran d'accueil Android. */
+    val kioskMode: Boolean = false,
+    /** Masquer les barres Android (notifications, navigation) en mode launcher. */
+    val hideSystemBars: Boolean = true,
+    /** Empreinte du code de sortie du mode launcher (null = pas de code). */
+    val kioskPinHash: String? = null,
 )
 
 private const val USER_SEPARATOR = '\u001F'
@@ -60,6 +66,9 @@ class SettingsRepository(context: Context) {
         val activeInventory = stringPreferencesKey("active_inventory")
         val offerAddToCatalog = booleanPreferencesKey("offer_add_catalog")
         val lastShelf = stringPreferencesKey("last_shelf")
+        val kioskMode = booleanPreferencesKey("kiosk_mode")
+        val hideSystemBars = booleanPreferencesKey("hide_system_bars")
+        val kioskPin = stringPreferencesKey("kiosk_pin_hash")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -80,6 +89,9 @@ class SettingsRepository(context: Context) {
                 activeInventoryId = p[Keys.activeInventory],
                 offerAddToCatalog = p[Keys.offerAddToCatalog] ?: d.offerAddToCatalog,
                 lastShelf = p[Keys.lastShelf] ?: d.lastShelf,
+                kioskMode = p[Keys.kioskMode] ?: d.kioskMode,
+                hideSystemBars = p[Keys.hideSystemBars] ?: d.hideSystemBars,
+                kioskPinHash = p[Keys.kioskPin],
             )
         }
 
@@ -125,6 +137,9 @@ class SettingsRepository(context: Context) {
     suspend fun setReuseLastDlc(v: Boolean) = store.edit { it[Keys.reuseLastDlc] = v }
     suspend fun setThemeMode(v: ThemeMode) = store.edit { it[Keys.themeMode] = v.name }
     suspend fun setLargeText(v: Boolean) = store.edit { it[Keys.largeText] = v }
+    suspend fun setKioskMode(v: Boolean) = store.edit { it[Keys.kioskMode] = v }
+    suspend fun setHideSystemBars(v: Boolean) = store.edit { it[Keys.hideSystemBars] = v }
+    suspend fun setKioskPinHash(v: String?) = store.edit { if (v == null) it.remove(Keys.kioskPin) else it[Keys.kioskPin] = v }
     suspend fun setOfferAddToCatalog(v: Boolean) = store.edit { it[Keys.offerAddToCatalog] = v }
     suspend fun setLastShelf(v: String) = store.edit { it[Keys.lastShelf] = v.trim() }
     suspend fun setActiveInventory(id: String?) = store.edit {

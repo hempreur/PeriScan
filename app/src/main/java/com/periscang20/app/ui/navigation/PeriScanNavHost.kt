@@ -1,6 +1,10 @@
 package com.periscang20.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -19,12 +23,16 @@ import com.periscang20.app.ui.scan.ScanScreen
 import com.periscang20.app.ui.settings.SettingsScreen
 
 @Composable
-fun PeriScanNavHost() {
+fun PeriScanNavHost(homePresses: Flow<Unit> = emptyFlow(), kioskMode: Boolean = false) {
     val nav = rememberNavController()
+    // Mode launcher : le bouton Accueil ramène au tableau de bord.
+    LaunchedEffect(nav) { homePresses.collect { nav.popBackStack(Routes.DASHBOARD, inclusive = false) } }
     val back: () -> Unit = { nav.popBackStack() }
 
     NavHost(navController = nav, startDestination = Routes.DASHBOARD) {
         composable(Routes.DASHBOARD) {
+            // En mode launcher, le bouton Retour ne quitte pas l'écran d'accueil.
+            BackHandler(enabled = kioskMode) {}
             DashboardScreen(
                 onScan = { nav.navigate(Routes.scan(it)) },
                 onProducts = { nav.navigate(Routes.products(it)) },

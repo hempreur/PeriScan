@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class KioskStatus(val homeEnabled: Boolean = false, val isDefaultHome: Boolean = false)
+
 data class BackupUiState(
     val busy: Boolean = false,
     val preview: BackupPreview? = null,
@@ -30,6 +32,44 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     private val _backup = MutableStateFlow(BackupUiState())
     val backup: StateFlow<BackupUiState> = _backup.asStateFlow()
+
+    // ------------------------------------------------------- Mode launcher
+    private val _kiosk = MutableStateFlow(KioskStatus())
+    val kiosk: StateFlow<KioskStatus> = _kiosk.asStateFlow()
+
+    /** Relit l'état réel du téléphone (après le choix de l'écran d'accueil par l'utilisateur). */
+    fun refreshKioskStatus() {
+        _kiosk.value = KioskStatus(c.kiosk.isHomeEnabled(), c.kiosk.isDefaultHome())
+    }
+
+    /** Active le mode launcher ; l'écran retourne l'intention de choix de l'écran d'accueil à lancer. */
+    fun enableKiosk(): android.content.Intent {
+        c.kiosk.setHomeEnabled(true)
+        viewModelScope.launch { c.settings.setKioskMode(true) }
+        refreshKioskStatus()
+        return c.kiosk.requestDefaultHomeIntent()
+    }
+
+    fun defaultHomeIntent(): android.content.Intent = c.kiosk.requestDefaultHomeIntent()
+
+    /** Quitte le mode launcher : retour au launcher Android et réaffichage des barres. */
+    fun disableKiosk(activity: android.app.Activity?) = viewModelScope.launch {
+        c.settings.setKioskMode(false)
+        c.kiosk.leaveToAndroidLauncher(activity)
+        refreshKioskStatus()
+    }
+
+    fun setHideSystemBars(v: Boolean) = viewModelScope.launch { c.settings.setHideSystemBars(v) }
+
+    fun checkPin(pin: String): Boolean {
+        val hash = settings.value.kioskPinHash ?: return true
+        return com.periscang20.app.kiosk.KioskManager.hashPin(pin) == hash
+    }
+
+    fun setPin(pin: String?) = viewModelScope.launch {
+        c.settings.setKioskPinHash(pin?.let { com.periscang20.app.kiosk.KioskManager.hashPin(it) })
+        _backup.update { it.copy(message = if (pin == null) "Code de sortie supprimé." else "Code de sortie enregistré.") }
+    }
 
     fun selectUser(v: String) = viewModelScope.launch { c.settings.selectUser(v) }
     fun removeUser(v: String) = viewModelScope.launch {

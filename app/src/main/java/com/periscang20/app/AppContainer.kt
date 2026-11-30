@@ -30,6 +30,7 @@ class AppContainer(context: Context) {
     val pdfGenerator: PdfReportGenerator by lazy { PdfReportGenerator(appContext) }
     val backupManager: BackupManager by lazy { BackupManager(database, photoStore, appContext.cacheDir) }
     val csvExporter: CsvExporter by lazy { CsvExporter() }
+    val kiosk: com.periscang20.app.kiosk.KioskManager by lazy { com.periscang20.app.kiosk.KioskManager(appContext) }
 
     private val _today = MutableStateFlow(LocalDate.now())
 

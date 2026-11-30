@@ -19,6 +19,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import com.periscang20.app.ui.theme.BrandColors
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -178,6 +188,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            Section("Mode launcher (écran d'accueil)", w) {
+                KioskSection(vm, s.kioskMode, s.hideSystemBars, s.kioskPinHash != null)
+            }
+
             Section("Alertes DLC", w) {
                 Text("Une DLC est « proche » si elle arrive dans les ${s.nearDays} prochain(s) jour(s).")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -308,4 +322,136 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
         }
         Switch(checked, onChange)
     }
+}
+
+/**
+ * Réglages du mode launcher : PeriScan devient l'écran d'accueil (démarrage avec le
+ * téléphone, bouton Accueil), barres Android masquées, retour au launcher Android protégé
+ * par un code de sortie facultatif.
+ */
+@Composable
+private fun KioskSection(vm: SettingsViewModel, kioskMode: Boolean, hideBars: Boolean, hasPin: Boolean) {
+    val context = LocalContext.current
+    val status by vm.kiosk.collectAsStateWithLifecycle()
+    val homeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refreshKioskStatus() }
+    var unlocked by rememberSaveable { mutableStateOf(false) }
+    var pinDialog by rememberSaveable { mutableStateOf<String?>(null) } // "unlock", "set", "leave"
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) vm.refreshKioskStatus() }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    val canEdit = !kioskMode || !hasPin || unlocked
+    fun launch(intent: android.content.Intent) = runCatching { homeLauncher.launch(intent) }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            if (kioskMode && status.isDefaultHome) Icons.Filled.CheckCircle else Icons.Filled.Info, null,
+            tint = if (kioskMode && status.isDefaultHome) BrandColors.GreenDark else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            when {
+                kioskMode && status.isDefaultHome -> "Actif : PeriScan est l'écran d'accueil et démarre avec le téléphone."
+                kioskMode -> "Activé, mais PeriScan n'est pas encore choisi comme écran d'accueil."
+                else -> "Désactivé : le launcher Android est utilisé."
+            },
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    if (!kioskMode) {
+        Text(
+            "PeriScan remplacera l'écran d'accueil du téléphone : l'application s'ouvre au démarrage, le bouton Accueil y ramène " +
+                "et les autres applications ne sont plus proposées. Android vous demandera de confirmer le choix de l'écran d'accueil.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = { launch(vm.enableKiosk()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Filled.Home, null); Spacer(Modifier.width(8.dp)); Text("ACTIVER LE MODE LAUNCHER", fontWeight = FontWeight.Bold)
+        }
+        return
+    }
+    if (!canEdit) {
+        OutlinedButton(onClick = { pinDialog = "unlock" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Filled.Lock, null); Spacer(Modifier.width(8.dp)); Text("Déverrouiller ces réglages (code)")
+        }
+    } else {
+        if (!status.isDefaultHome) {
+            Button(onClick = { launch(vm.defaultHomeIntent()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("Choisir PeriScan comme écran d'accueil")
+            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Masquer l'interface Android", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Barres de notifications et de navigation cachées (un glissement depuis le bord les affiche quelques secondes).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(hideBars, vm::setHideSystemBars)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (hasPin) "Code de sortie : défini" else "Code de sortie : aucun", modifier = Modifier.weight(1f))
+            TextButton(onClick = { pinDialog = "set" }) { Text(if (hasPin) "Modifier" else "Définir") }
+            if (hasPin) TextButton(onClick = { vm.setPin(null) }) { Text("Supprimer") }
+        }
+        OutlinedButton(
+            onClick = { confirmLeave = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(8.dp))
+            Text("REVENIR AU LAUNCHER ANDROID", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (confirmLeave) {
+        ConfirmDialog(
+            title = "Revenir au launcher Android ?",
+            message = "PeriScan ne sera plus l'écran d'accueil et ne démarrera plus avec le téléphone. Les données sont conservées.",
+            confirmLabel = "Revenir à Android",
+            onConfirm = { confirmLeave = false; unlocked = false; vm.disableKiosk(context as? android.app.Activity) },
+            onDismiss = { confirmLeave = false },
+        )
+    }
+    pinDialog?.let { mode ->
+        PinDialog(
+            title = if (mode == "set") "Nouveau code de sortie (4 à 8 chiffres)" else "Code de sortie",
+            onDismiss = { pinDialog = null },
+            onSubmit = { pin ->
+                when (mode) {
+                    "set" -> if (com.periscang20.app.kiosk.KioskManager.isValidPin(pin)) { vm.setPin(pin); pinDialog = null; null }
+                        else "Le code doit contenir 4 à 8 chiffres."
+                    else -> if (vm.checkPin(pin)) { unlocked = true; pinDialog = null; null } else "Code incorrect."
+                }
+            },
+        )
+    }
+}
+
+/** Saisie d'un code numérique masqué. [onSubmit] retourne un message d'erreur ou null. */
+@Composable
+private fun PinDialog(title: String, onDismiss: () -> Unit, onSubmit: (String) -> String?) {
+    var pin by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { v -> pin = v.filter { it.isDigit() }.take(8); error = null },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                isError = error != null,
+                supportingText = { error?.let { Text(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { error = onSubmit(pin) }) { Text("Valider", fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }

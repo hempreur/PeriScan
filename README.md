@@ -36,6 +36,19 @@ Chaque commit poussé sur `main` est compilé automatiquement par GitHub Actions
 | Base produits | Fiches par rayon, recherche, reconnaissance floue tolérante aux erreurs OCR, détection des doublons, rattachement des scans (nombre de contrôles par fiche), export CSV. Suppression d'une fiche sans effet sur les contrôles déjà enregistrés |
 | Paramètres | Nom du service, nombre de jours pour une DLC proche, mode rapide, détection automatique, photos, dernière DLC, thème, grands caractères, sauvegardes, version |
 
+## Mode launcher (écran d'accueil)
+
+Dans **Paramètres → Mode launcher**, « ACTIVER LE MODE LAUNCHER » fait de PeriScan l'écran d'accueil du téléphone. Android demande de confirmer ce choix.
+
+- PeriScan démarre automatiquement avec le téléphone, après le déverrouillage de l'écran.
+- Le bouton Accueil ramène au tableau de bord, et le bouton Retour ne quitte pas l'application.
+- Les autres applications ne sont plus proposées.
+- Les barres Android (notifications, navigation) sont masquées en mode immersif. Ce réglage peut être désactivé.
+- Un **code de sortie** facultatif (4 à 8 chiffres) protège les réglages du mode launcher. Il n'est jamais stocké en clair, seulement son empreinte SHA-256.
+- « REVENIR AU LAUNCHER ANDROID » rend l'écran d'accueil d'origine.
+
+Limite Android : sans le statut « propriétaire de l'appareil » (device owner), aucune application ne peut bloquer totalement le volet de notifications. Un glissement depuis le bord de l'écran affiche les barres quelques secondes. Le partage, l'e-mail et l'impression des PDF continuent de fonctionner.
+
 ## Ouvrir et compiler le projet
 
 Prérequis : **Android Studio Ladybug (2024.2) ou plus récent**, JDK 17 (fourni avec Android Studio) et le SDK Android 35.
