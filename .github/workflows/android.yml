@@ -110,7 +110,7 @@ jobs:
             ./gradlew --no-daemon installDebug installDebugAndroidTest > instrumented.log 2>&1 || (tail -100 instrumented.log; exit 1)
             adb shell pm grant com.fresh7.app.debug android.permission.CAMERA
             adb shell am instrument -w com.fresh7.app.debug.test/androidx.test.runner.AndroidJUnitRunner | tee -a instrumented.log
-            mkdir -p screens; adb pull /sdcard/Android/data/com.fresh7.app.debug/files/screens screens || true
+            mkdir -p screens; adb exec-out run-as com.fresh7.app.debug tar -c files/screens > screens/screens.tar || true; (cd screens && tar -xf screens.tar && mv files/screens/*.png . && rm -rf files screens.tar) || true; ls -la screens
             ! grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed" instrumented.log
       - name: Publier les journaux instrumentés
         if: always() && github.event_name == 'push'

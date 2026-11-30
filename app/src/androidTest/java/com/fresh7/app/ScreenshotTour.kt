@@ -8,7 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
@@ -36,7 +37,7 @@ class ScreenshotTour {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val outDir = File(context.getExternalFilesDir(null), "screens").apply { mkdirs() }
+    private val outDir = File(context.filesDir, "screens").apply { mkdirs() }
 
     private fun shot(name: String) {
         rule.waitForIdle()
@@ -74,50 +75,50 @@ class ScreenshotTour {
         shot("01_tableau_de_bord")
 
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("LISTE DES PRODUITS"))
-        rule.onNodeWithText("LISTE DES PRODUITS").performClick()
+        rule.onNodeWithText("LISTE DES PRODUITS").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Liste des produits")
         shot("02_liste_produits")
 
-        rule.onNodeWithText("Jambon blanc 4 tranches").performClick()
+        rule.onNodeWithText("Jambon blanc 4 tranches").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Détail du produit")
         shot("03_detail_produit")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Liste des produits")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("GÉNÉRER LE PDF")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("GÉNÉRER LE PDF"))
-        rule.onNodeWithText("GÉNÉRER LE PDF").performClick()
+        rule.onNodeWithText("GÉNÉRER LE PDF").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(30_000) { rule.onAllNodes(hasText("APERÇU", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         shot("04_rapport_pdf")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("SCANNER UN PRODUIT")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("SCANNER UN PRODUIT"))
-        rule.onNodeWithText("SCANNER UN PRODUIT").performClick()
+        rule.onNodeWithText("SCANNER UN PRODUIT").performSemanticsAction(SemanticsActions.OnClick)
         Thread.sleep(3000)
         shot("05_scanner")
-        rule.onNodeWithContentDescription("Saisie manuelle").performClick()
+        rule.onNodeWithContentDescription("Saisie manuelle").performSemanticsAction(SemanticsActions.OnClick)
         waitText("VALIDATION DU PRODUIT")
         shot("06_validation")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Quitter", substring = true)
-        rule.onNodeWithText("Quitter").performClick()
+        rule.onNodeWithText("Quitter").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("SCANNER UN PRODUIT")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("HISTORIQUE DES INVENTAIRES"))
-        rule.onNodeWithText("HISTORIQUE DES INVENTAIRES").performClick()
+        rule.onNodeWithText("HISTORIQUE DES INVENTAIRES").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Historique des inventaires")
         shot("07_historique")
-        rule.onNodeWithText("Nouvel inventaire").performClick()
+        rule.onNodeWithText("Nouvel inventaire").performSemanticsAction(SemanticsActions.OnClick)
         waitText("CRÉER L'INVENTAIRE")
         shot("08_nouvel_inventaire")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Historique des inventaires")
-        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
 
         waitText("SCANNER UN PRODUIT")
-        rule.onNodeWithContentDescription("Paramètres").performClick()
+        rule.onNodeWithContentDescription("Paramètres").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Paramètres")
         shot("09_parametres")
     }

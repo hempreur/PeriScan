@@ -110,7 +110,7 @@ class CameraController(private val context: Context) {
                         image.close(); onError("Image illisible : ${e.message}"); return
                     }
                     image.close()
-                    analysisExecutor.execute {
+                    runInBackground {
                         try {
                             val upright = rotate(bitmap, rotation)
                             val cropped = cropToFrame(upright, viewWidth, viewHeight, frame)
@@ -133,10 +133,23 @@ class CameraController(private val context: Context) {
         camera = null
     }
 
+    @Volatile
+    private var released = false
+
     fun release() {
+        released = true
         unbind()
         analysisExecutor.shutdown()
-        liveRecognizer.close()
+        runCatching { liveRecognizer.close() }
+    }
+
+    /** Exécute un traitement en arrière-plan ; s'il est trop tard (écran fermé), utilise un thread dédié. */
+    private fun runInBackground(block: () -> Unit) {
+        try {
+            if (!analysisExecutor.isShutdown) { analysisExecutor.execute(block); return }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+        Thread(block, "fresh7-capture").start()
     }
 
     private inner class LiveAnalyzer(
@@ -152,12 +165,14 @@ class CameraController(private val context: Context) {
             if (now - last < 550 || media == null) { image.close(); return }
             last = now
             val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
+            // Les rappels ML Kit s'exécutent sur le thread principal (jamais sur un exécuteur arrêté).
             liveRecognizer.process(input)
-                .addOnSuccessListener(analysisExecutor) { text ->
+                .addOnSuccessListener { text ->
+                    if (released) return@addOnSuccessListener
                     val ordered = TextRecognizerEngine.toOrderedText(text)
                     val result = labelAnalyzer.analyze(ordered)
                     val lines = text.textBlocks.sumOf { it.lines.size }
-                    ContextCompat.getMainExecutor(context).execute { onLive(result, lines) }
+                    onLive(result, lines)
                 }
                 .addOnCompleteListener { image.close() }
         }
