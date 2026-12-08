@@ -121,8 +121,9 @@ object Ean {
      * GTIN-14 commençant par 0 → EAN-13. Les autres codes (internes) sont conservés tels quels.
      */
     fun normalize(code: String): String {
-        val d = code.filter { it.isDigit() }
-        if (d.length != code.trim().length) return code.trim()
+        val compact = code.filter { !it.isWhitespace() }
+        val d = compact.filter { it.isDigit() }
+        if (d.length != compact.length) return code.trim()
         return when {
             d.length == 12 -> "0$d"
             d.length == 14 && d.startsWith("0") -> d.substring(1)
