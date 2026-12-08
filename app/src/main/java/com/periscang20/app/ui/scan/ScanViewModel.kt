@@ -298,9 +298,10 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         val online = settings.value.onlineLookup
         if (online) _state.update { if (it.draft.barcode == code) it.copy(referenceInfo = "Recherche du produit…") else it }
         val ref = c.reference.suggest(code, online)
+        val notFound = if (ref == null) c.reference.notFoundMessage(code, online) else null
         _state.update { s ->
             if (s.draft.barcode != code || s.draft.catalogId != null) return@update s.copy(referenceInfo = null, referenceName = null)
-            if (ref == null) return@update s.copy(referenceInfo = null, referenceName = null)
+            if (ref == null) return@update s.copy(referenceInfo = notFound, referenceName = null)
             val filled = s.draft.name.isBlank()
             val brand = ref.brand?.let { " · marque $it" } ?: ""
             s.copy(

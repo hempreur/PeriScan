@@ -109,6 +109,24 @@ fun ReferenceScreen(onBack: () -> Unit) {
                 }
             }
 
+            SectionCard("Tester un code-barres", w) {
+                var input by remember { mutableStateOf("") }
+                Text("Scannez une étiquette avec la gâchette ou saisissez le code : PeriScan indique où il le trouve.",
+                    style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = input, onValueChange = { input = it.take(40) }, singleLine = true,
+                        label = { Text("Code-barres") }, modifier = Modifier.weight(1f),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    )
+                    Button(onClick = { vm.testCode(input) }, enabled = input.isNotBlank()) { Text("Tester") }
+                }
+                s.test?.let { t ->
+                    t.lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    if (t.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+
             SectionCard("Open Food Facts – France – produits frais", w) {
                 val off = sources.firstOrNull { it.source == ReferenceSource.OPEN_FOOD_FACTS.name }
                 Text(

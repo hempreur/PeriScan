@@ -65,6 +65,9 @@ class ReferenceRepositoryTest {
         assertNull(ref.lookup("3270190207924"))
         assertEquals(0, ref.observeSources().first().size)
         assertNull(ref.suggest("3270190207924", online = false))
+        org.junit.Assert.assertTrue(ref.notFoundMessage("2123450012347", false).contains("code interne"))
+        org.junit.Assert.assertTrue(ref.notFoundMessage("3270190207924", false).contains("aucune base"))
+        org.junit.Assert.assertTrue(ref.notFoundMessage("A12", true).contains("pas un code EAN"))
     }
 
     @Test

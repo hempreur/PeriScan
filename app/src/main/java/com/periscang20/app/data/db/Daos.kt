@@ -156,6 +156,9 @@ interface ReferenceDao {
     @Query("SELECT COUNT(*) FROM reference_products")
     fun observeTotal(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM reference_products")
+    suspend fun total(): Int
+
     @Query("SELECT * FROM reference_sources ORDER BY importedAt DESC")
     fun observeSources(): Flow<List<ReferenceSourceEntity>>
 

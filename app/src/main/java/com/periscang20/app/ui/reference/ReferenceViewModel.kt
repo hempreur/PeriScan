@@ -39,7 +39,11 @@ data class PendingImport(
     val kind: FileKind = FileKind.STORE,
 )
 
+/** Résultat de « Tester un code-barres ». */
+data class CodeTest(val code: String, val lines: List<String>, val searching: Boolean = false)
+
 data class ReferenceUiState(
+    val test: CodeTest? = null,
     val busy: Boolean = false,
     val progress: String? = null,
     val message: String? = null,
@@ -58,6 +62,41 @@ class ReferenceViewModel(private val c: AppContainer) : ViewModel() {
     private var job: Job? = null
 
     fun setOnlineLookup(v: Boolean) = viewModelScope.launch { c.settings.setOnlineLookup(v) }
+
+    init {
+        // Gâchette du PDA sur cet écran : teste directement le code lu.
+        viewModelScope.launch { c.scanner.scans.collect { testCode(it.code) } }
+    }
+
+    /** Montre ce que PeriScan trouve pour un code : base produits, bases de référence, en ligne. */
+    fun testCode(raw: String) {
+        val code = raw.trim()
+        if (code.isEmpty()) return
+        viewModelScope.launch {
+            _state.update { it.copy(test = CodeTest(code, listOf("Recherche…"), searching = true)) }
+            val lines = mutableListOf<String>()
+            val norm = com.periscang20.app.ocr.Ean.normalize(code)
+            lines += "Code lu : « $code »" + if (norm != code) " → $norm" else ""
+            lines += when {
+                com.periscang20.app.ocr.Ean.isValid(norm) && norm.length == 13 && norm.startsWith("2") -> "Type : code interne magasin (préfixe 2, poids/prix variable)"
+                com.periscang20.app.ocr.Ean.isValid(norm) -> "Type : EAN-${norm.length} valide"
+                else -> "Type : pas un EAN (code article ou code interne ?)"
+            }
+            val item = c.catalog.findByBarcode(code) ?: c.catalog.findByInternalCode(code)
+            lines += if (item != null) "Base produits : « ${item.name} » (la base produits est prioritaire, les bases de référence ne sont pas consultées)"
+            else "Base produits : absent"
+            val local = runCatching { c.reference.lookup(code) }.getOrNull()
+            lines += if (local != null) "Bases de référence : « ${local.displayName} » – ${local.source.label}" else "Bases de référence du téléphone : absent"
+            if (local == null) {
+                if (onlineLookup.value) {
+                    _state.update { it.copy(test = CodeTest(code, lines + "En ligne : recherche…", searching = true)) }
+                    val online = runCatching { c.reference.lookupOnline(code) }.getOrNull()
+                    lines += if (online != null) "En ligne (Open Food Facts) : « ${online.displayName} »" else "En ligne (Open Food Facts) : absent ou pas de connexion"
+                } else lines += "En ligne : désactivé"
+            }
+            _state.update { it.copy(test = CodeTest(code, lines)) }
+        }
+    }
 
     fun downloadOpenFoodFacts() {
         if (_state.value.busy) return

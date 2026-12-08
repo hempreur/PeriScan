@@ -159,6 +159,21 @@ class ReferenceRepository(private val db: PeriScanDatabase) {
      * Recherche en ligne d'un code inconnu (API Open Food Facts). Le résultat est conservé
      * dans la base de référence pour les prochains scans. Retourne null hors connexion.
      */
+    /** Explication affichée quand un code n'est trouvé dans aucune base de référence. */
+    suspend fun notFoundMessage(code: String, online: Boolean): String {
+        val gtin = Ean.normalize(code)
+        val total = runCatching { dao.total() }.getOrDefault(0)
+        return when {
+            gtin.length == 13 && gtin.startsWith("2") ->
+                "Code $code : code interne au magasin (produit à la coupe, au poids ou prix variable), absent des bases de référence. Saisissez le nom."
+            !gtin.all { it.isDigit() } || gtin.length !in setOf(8, 13) ->
+                "Code $code : ce n'est pas un code EAN produit, il ne peut pas être cherché dans les bases de référence."
+            total == 0 && !online -> "Code $code : aucune base de référence chargée (Paramètres → Bases de référence)."
+            online -> "Code $code introuvable dans les bases de référence et sur Open Food Facts en ligne."
+            else -> "Code $code introuvable dans les bases de référence (recherche en ligne désactivée)."
+        }
+    }
+
     /** Base du téléphone d'abord, puis (si autorisé) recherche en ligne ; jamais d'exception. */
     suspend fun suggest(code: String?, online: Boolean): ReferenceProduct? {
         if (code.isNullOrBlank()) return null
