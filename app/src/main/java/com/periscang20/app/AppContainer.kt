@@ -26,6 +26,7 @@ class AppContainer(context: Context) {
     val inventories: InventoryRepository by lazy { InventoryRepository(database, photoStore) }
     val products: ProductRepository by lazy { ProductRepository(database, photoStore) }
     val catalog: CatalogRepository by lazy { CatalogRepository(database, photoStore) }
+    val reference: com.periscang20.app.reference.ReferenceRepository by lazy { com.periscang20.app.reference.ReferenceRepository(database) }
     val textRecognizer: TextRecognizerEngine by lazy { TextRecognizerEngine() }
     val barcodeEngine: com.periscang20.app.ocr.BarcodeEngine by lazy { com.periscang20.app.ocr.BarcodeEngine() }
     val pdfGenerator: PdfReportGenerator by lazy { PdfReportGenerator(appContext) }

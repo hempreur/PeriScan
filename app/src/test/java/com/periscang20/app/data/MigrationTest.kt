@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Mise à jour de la base installée (v1) vers v2 : les données existantes sont conservées et
+ * Mise à jour de la base installée (v1) vers v2 puis v3 : les données existantes sont conservées et
  * le schéma obtenu est validé par Room (colonnes, clés étrangères, index).
  */
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +40,7 @@ class MigrationTest {
         }
 
         val room = Room.databaseBuilder(context, PeriScanDatabase::class.java, name)
-            .addMigrations(PeriScanDatabase.MIGRATION_1_2)
+            .addMigrations(PeriScanDatabase.MIGRATION_1_2, PeriScanDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         val products = ProductRepository(room, null).getSorted("inv1")
@@ -54,6 +54,11 @@ class MigrationTest {
         // Les nouveaux champs sont utilisables après la mise à jour.
         CatalogRepository(room, null).update(item.copy(barcode = "3270190207924", priceCents = 299))
         assertEquals("cat1", CatalogRepository(room, null).findByBarcode("3270190207924")?.id)
+        // v3 : base de référence disponible.
+        val ref = com.periscang20.app.reference.ReferenceRepository(room)
+        ref.import(com.periscang20.app.reference.ReferenceSource.STORE,
+            sequenceOf(com.periscang20.app.reference.ReferenceRow("3270190207924", "Jambon blanc x4", null, null, null)), "test", false)
+        assertEquals("Jambon blanc x4", ref.lookup("3270190207924")?.name)
         room.close()
         context.deleteDatabase(name)
     }

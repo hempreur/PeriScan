@@ -44,6 +44,8 @@ data class AppSettings(
     val scannerMode: com.periscang20.app.scanner.ScannerMode = com.periscang20.app.scanner.ScannerMode.AUTO,
     /** Capturer les lecteurs en mode clavier (lecteur Bluetooth, scanner non réclamé). */
     val keyboardWedge: Boolean = true,
+    /** Rechercher en ligne (Open Food Facts) un code-barres absent des bases du téléphone. */
+    val onlineLookup: Boolean = true,
 )
 
 private const val USER_SEPARATOR = '\u001F'
@@ -75,6 +77,7 @@ class SettingsRepository(context: Context) {
         val kioskPin = stringPreferencesKey("kiosk_pin_hash")
         val scannerMode = stringPreferencesKey("scanner_mode")
         val keyboardWedge = booleanPreferencesKey("keyboard_wedge")
+        val onlineLookup = booleanPreferencesKey("online_lookup")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -100,6 +103,7 @@ class SettingsRepository(context: Context) {
                 kioskPinHash = p[Keys.kioskPin],
                 scannerMode = p[Keys.scannerMode]?.let { runCatching { com.periscang20.app.scanner.ScannerMode.valueOf(it) }.getOrNull() } ?: d.scannerMode,
                 keyboardWedge = p[Keys.keyboardWedge] ?: d.keyboardWedge,
+                onlineLookup = p[Keys.onlineLookup] ?: d.onlineLookup,
             )
         }
 
@@ -146,6 +150,7 @@ class SettingsRepository(context: Context) {
     suspend fun setThemeMode(v: ThemeMode) = store.edit { it[Keys.themeMode] = v.name }
     suspend fun setLargeText(v: Boolean) = store.edit { it[Keys.largeText] = v }
     suspend fun setScannerMode(v: com.periscang20.app.scanner.ScannerMode) = store.edit { it[Keys.scannerMode] = v.name }
+    suspend fun setOnlineLookup(v: Boolean) = store.edit { it[Keys.onlineLookup] = v }
     suspend fun setKeyboardWedge(v: Boolean) = store.edit { it[Keys.keyboardWedge] = v }
     suspend fun setKioskMode(v: Boolean) = store.edit { it[Keys.kioskMode] = v }
     suspend fun setHideSystemBars(v: Boolean) = store.edit { it[Keys.hideSystemBars] = v }

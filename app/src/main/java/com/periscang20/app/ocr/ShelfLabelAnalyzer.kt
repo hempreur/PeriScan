@@ -116,6 +116,20 @@ class ShelfLabelAnalyzer(
 
 /** Codes EAN/UPC : validation de la clé de contrôle. */
 object Ean {
+    /**
+     * Normalise un code produit pour la base de référence : chiffres seuls, UPC-A (12) → EAN-13,
+     * GTIN-14 commençant par 0 → EAN-13. Les autres codes (internes) sont conservés tels quels.
+     */
+    fun normalize(code: String): String {
+        val d = code.filter { it.isDigit() }
+        if (d.length != code.trim().length) return code.trim()
+        return when {
+            d.length == 12 -> "0$d"
+            d.length == 14 && d.startsWith("0") -> d.substring(1)
+            else -> d
+        }
+    }
+
     fun isValid(code: String): Boolean {
         if (!code.all { it.isDigit() } || code.length !in setOf(8, 12, 13, 14)) return false
         val digits = code.map { it - '0' }

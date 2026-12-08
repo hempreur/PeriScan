@@ -84,6 +84,10 @@ data class ScanUiState(
     /** La prochaine photo complète le produit en cours (nom, prix) au lieu d'en créer un. */
     val mergeIntoDraft: Boolean = false,
     val errorText: String? = null,
+    /** Origine du nom proposé (Open Food Facts, fichier du magasin…) pour un code inconnu de la base. */
+    val referenceInfo: String? = null,
+    /** Nom de référence proposé quand un nom (lu ou saisi) existe déjà : à appliquer d'un geste. */
+    val referenceName: String? = null,
     /** Fiches de la base produits proches du texte OCR (meilleure en premier). */
     val matches: List<CatalogMatch> = emptyList(),
 )
@@ -218,6 +222,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 )
             }
             persist()
+            if (draft.catalogId == null && draft.barcode.isNotBlank() && (draft.name.isBlank() || !merge)) suggestFromReference(draft.barcode)
         }
     }
 
@@ -251,6 +256,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                     val item = c.catalog.findByBarcode(code) ?: c.catalog.findByInternalCode(code)
                     updateDraft { d -> d.copy(barcode = code) }
                     if (item != null && s.draft.catalogId == null) chooseCatalogItem(item)
+                    else if (item == null) suggestFromReference(code)
                 }
             } else if (s.draft.barcode != code) {
                 _events.tryEmit(ScanEvent.Message("Validez ou annulez le produit en cours avant de scanner le suivant."))
@@ -276,16 +282,41 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                     phase = ScanPhase.VALIDATION, draft = draft, label = null,
                     matches = listOfNotNull(item?.let { i -> CatalogMatch(i, 1.0) }),
                     errorText = if (item == null) "Code $code inconnu de la base : photographiez l'étiquette pour lire le nom et le prix, ou saisissez-les." else null,
-                    useCamera = false, mergeIntoDraft = false,
+                    useCamera = false, mergeIntoDraft = false, referenceInfo = null,
                 )
             }
             persist()
+            if (item == null) suggestFromReference(code)
         }
+    }
+
+    /**
+     * Code inconnu de la base produits : nom proposé par les bases de référence (magasin, GS1,
+     * Open Food Facts), puis en ligne si autorisé. Le nom n'est rempli que s'il est encore vide.
+     */
+    private fun suggestFromReference(code: String) = viewModelScope.launch {
+        val online = settings.value.onlineLookup
+        if (online) _state.update { if (it.draft.barcode == code) it.copy(referenceInfo = "Recherche du produit…") else it }
+        val ref = c.reference.suggest(code, online)
+        _state.update { s ->
+            if (s.draft.barcode != code || s.draft.catalogId != null) return@update s.copy(referenceInfo = null, referenceName = null)
+            if (ref == null) return@update s.copy(referenceInfo = null, referenceName = null)
+            val filled = s.draft.name.isBlank()
+            val brand = ref.brand?.let { " · marque $it" } ?: ""
+            s.copy(
+                draft = if (filled) s.draft.copy(name = ref.displayName) else s.draft,
+                referenceName = if (filled || s.draft.name.equals(ref.displayName, ignoreCase = true)) null else ref.displayName,
+                referenceInfo = if (filled) "Nom proposé par ${ref.source.label}$brand. Vérifiez-le."
+                else "Trouvé dans ${ref.source.label}$brand.",
+                errorText = if (filled && s.draft.priceText.isBlank()) "Prix inconnu : photographiez l'étiquette ou saisissez-le." else s.errorText,
+            )
+        }
+        persist()
     }
 
     /** Ouvre la caméra pour photographier l'étiquette du produit en cours (nom, prix). */
     fun photographLabelForDraft() {
-        _state.update { it.copy(phase = ScanPhase.CAMERA, useCamera = true, mergeIntoDraft = true, errorText = null) }
+        _state.update { it.copy(phase = ScanPhase.CAMERA, useCamera = true, mergeIntoDraft = true, errorText = null, referenceInfo = null, referenceName = null) }
         persist()
     }
 
@@ -343,6 +374,12 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     // ------------------------------------------------------------ Validation
 
     fun setName(v: String) = updateDraft { it.copy(name = v) }
+
+    fun useReferenceName() {
+        val n = _state.value.referenceName ?: return
+        _state.update { it.copy(draft = it.draft.copy(name = n), referenceName = null) }
+        persist()
+    }
     fun setOcrText(v: String) = updateDraft { it.copy(ocrText = v) }
     fun setComment(v: String) = updateDraft { it.copy(comment = v) }
     fun setDateType(t: DateType) = updateDraft { it.copy(dateType = t) }
@@ -395,7 +432,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     fun cancelDraft() {
         _state.value.draft.photoPath?.let { c.photoStore.delete(it) }
         _state.update {
-            it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), label = null, errorText = null, matches = emptyList(), useCamera = false, mergeIntoDraft = false)
+            it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), label = null, errorText = null, matches = emptyList(), useCamera = false, mergeIntoDraft = false, referenceInfo = null, referenceName = null)
         }
         autoArmed = false
         persist()
@@ -463,7 +500,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 handle[KEY_COUNT] = count
                 _state.update {
                     it.copy(
-                        saving = false, sessionCount = count, phase = ScanPhase.CAMERA, draft = ScanDraft(),
+                        saving = false, sessionCount = count, phase = ScanPhase.CAMERA, draft = ScanDraft(), referenceInfo = null, referenceName = null,
                         label = null, errorText = null, matches = emptyList(), useCamera = false, mergeIntoDraft = false,
                     )
                 }

@@ -50,6 +50,10 @@ data class CatalogScanState(
     val sessionCount: Int = 0,
     val saving: Boolean = false,
     val errorText: String? = null,
+    /** Proposition des bases de référence pour le code-barres [referenceCode] (affichée tant qu'il est en cours). */
+    val referenceCode: String? = null,
+    val referenceInfo: String? = null,
+    val referenceName: String? = null,
     val liveCode: String? = null,
     /** Afficher la caméra même en mode scanner intégré. */
     val useCamera: Boolean = false,
@@ -145,6 +149,7 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 )
             }
             persist()
+            if (dups.none { d -> d.score >= 1.0 } && finalDraft.barcode.isNotBlank()) suggestFromReference(finalDraft.barcode)
         }
     }
 
@@ -168,6 +173,7 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
             if (s.draft.barcode.isBlank()) {
                 updateDraft { it.copy(barcode = code) }
                 checkDuplicates()
+                suggestFromReference(code)
             } else if (s.draft.barcode != code) {
                 _messages.tryEmit("Ajoutez ou annulez la fiche en cours avant de scanner l'étiquette suivante.")
             }
@@ -184,7 +190,36 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 )
             }
             persist()
+            if (dups.isEmpty()) suggestFromReference(code)
         }
+    }
+
+    /** Nouveau code : nom proposé par les bases de référence (puis en ligne si autorisé). */
+    private fun suggestFromReference(code: String) = viewModelScope.launch {
+        val online = c.settings.current().onlineLookup
+        if (online) _state.update { it.copy(referenceCode = code, referenceInfo = "Recherche du produit…", referenceName = null) }
+        val ref = c.reference.suggest(code, online)
+        _state.update { s ->
+            if (s.draft.barcode != code) return@update s
+            if (ref == null) return@update s.copy(referenceCode = null, referenceInfo = null, referenceName = null)
+            val filled = s.draft.name.isBlank()
+            val brand = ref.brand?.let { " · marque $it" } ?: ""
+            s.copy(
+                draft = if (filled) s.draft.copy(name = ref.displayName) else s.draft,
+                referenceCode = code,
+                referenceInfo = if (filled) "Nom proposé par ${ref.source.label}$brand. Vérifiez-le." else "Trouvé dans ${ref.source.label}$brand.",
+                referenceName = if (filled || s.draft.name.equals(ref.displayName, ignoreCase = true)) null else ref.displayName,
+                errorText = if (filled) null else s.errorText,
+            )
+        }
+        persist()
+    }
+
+    fun useReferenceName() {
+        val n = _state.value.referenceName ?: return
+        _state.update { it.copy(draft = it.draft.copy(name = n), referenceName = null) }
+        persist()
+        checkDuplicates()
     }
 
     fun photographLabelForDraft() {

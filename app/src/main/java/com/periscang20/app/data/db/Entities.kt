@@ -101,3 +101,30 @@ data class CatalogItemEntity(
     val priceCents: Long? = null,
     val unitPrice: String? = null,
 )
+
+/**
+ * Base de référence des produits (code-barres → nom, marque, quantité). Une seule ligne par
+ * code-barres (GTIN normalisé) : en cas de doublon entre sources, la source de plus haute
+ * priorité l'emporte (magasin > fichier GS1 > Open Food Facts).
+ */
+@Entity(tableName = "reference_products", indices = [Index("source")])
+data class ReferenceProductEntity(
+    @PrimaryKey val gtin: String,
+    val name: String,
+    val brand: String?,
+    val quantity: String?,
+    val category: String?,
+    val source: String,
+    val priority: Int,
+    val updatedAt: Long,
+)
+
+/** Sources chargées dans la base de référence (version, nombre de produits, date). */
+@Entity(tableName = "reference_sources")
+data class ReferenceSourceEntity(
+    @PrimaryKey val source: String,
+    val label: String,
+    val version: String,
+    val count: Int,
+    val importedAt: Long,
+)

@@ -5,6 +5,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Facultatif : téléchargement du pack Open Food Facts et recherche en ligne d'un code inconnu. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Scanner intégré des PDA Honeywell (Intent API de lecture des codes-barres). -->
     <uses-permission android:name="com.honeywell.decode.permission.DECODE" />
 

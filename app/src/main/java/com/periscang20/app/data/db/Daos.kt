@@ -134,6 +134,38 @@ interface CatalogDao {
     suspend fun getAllIds(): List<String>
 }
 
+data class GtinPriority(val gtin: String, val priority: Int)
+
+@Dao
+interface ReferenceDao {
+    @Query("SELECT * FROM reference_products WHERE gtin = :gtin")
+    suspend fun get(gtin: String): ReferenceProductEntity?
+
+    @Query("SELECT gtin, priority FROM reference_products WHERE gtin IN (:gtins)")
+    suspend fun priorities(gtins: List<String>): List<GtinPriority>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rows: List<ReferenceProductEntity>)
+
+    @Query("DELETE FROM reference_products WHERE source = :source")
+    suspend fun deleteSource(source: String)
+
+    @Query("SELECT COUNT(*) FROM reference_products WHERE source = :source")
+    suspend fun countSource(source: String): Int
+
+    @Query("SELECT COUNT(*) FROM reference_products")
+    fun observeTotal(): Flow<Int>
+
+    @Query("SELECT * FROM reference_sources ORDER BY importedAt DESC")
+    fun observeSources(): Flow<List<ReferenceSourceEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSource(source: ReferenceSourceEntity)
+
+    @Query("DELETE FROM reference_sources WHERE source = :source")
+    suspend fun deleteSourceInfo(source: String)
+}
+
 /** Opérations multi-tables devant rester atomiques. */
 @Dao
 abstract class TransactionDao {

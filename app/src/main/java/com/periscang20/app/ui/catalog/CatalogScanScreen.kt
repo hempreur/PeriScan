@@ -218,6 +218,14 @@ private fun CatalogValidation(vm: CatalogScanViewModel, s: CatalogScanState) {
             IconButton(onClick = vm::cancel) { Icon(Icons.Filled.Refresh, "Recommencer le scan") }
         }
         s.errorText?.let { Column(w) { WarningBanner(it, color = MaterialTheme.colorScheme.error) } }
+        if (s.referenceCode != null && s.referenceCode == s.draft.barcode) s.referenceInfo?.let { info ->
+            Column(w, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                s.referenceName?.let { n ->
+                    androidx.compose.material3.AssistChip(onClick = vm::useReferenceName, label = { Text("Utiliser « $n »", maxLines = 2) })
+                }
+            }
+        }
 
         if (s.duplicates.isNotEmpty()) {
             Card(w, colors = CardDefaults.cardColors(containerColor = BrandColors.Orange.copy(alpha = 0.12f))) {

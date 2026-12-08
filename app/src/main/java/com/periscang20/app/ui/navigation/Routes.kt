@@ -12,6 +12,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val CATALOG = "catalog"
     const val CATALOG_SCAN = "catalog_scan"
+    const val REFERENCE = "reference"
     const val CATALOG_ITEM = "catalog_item?id={id}"
 
     const val ARG_ID = "id"

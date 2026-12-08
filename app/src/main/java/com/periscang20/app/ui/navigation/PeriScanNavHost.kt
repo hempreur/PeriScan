@@ -111,7 +111,10 @@ fun PeriScanNavHost(homePresses: Flow<Unit> = emptyFlow(), kioskMode: Boolean = 
             ReportScreen(onBack = back)
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = back)
+            SettingsScreen(onBack = back, onReference = { nav.navigate(Routes.REFERENCE) })
+        }
+        composable(Routes.REFERENCE) {
+            com.periscang20.app.ui.reference.ReferenceScreen(onBack = back)
         }
     }
 }

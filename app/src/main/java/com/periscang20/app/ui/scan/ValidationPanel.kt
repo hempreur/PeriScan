@@ -108,6 +108,14 @@ fun ValidationPanel(
         }
 
         state.errorText?.let { Column(w) { WarningBanner(it, color = MaterialTheme.colorScheme.error) } }
+        state.referenceInfo?.let { info ->
+            Column(w, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                state.referenceName?.let { n ->
+                    androidx.compose.material3.AssistChip(onClick = vm::useReferenceName, label = { Text("Utiliser « $n »", maxLines = 2) })
+                }
+            }
+        }
 
         // ---------------------------------------------------------------- Nom
         OutlinedTextField(

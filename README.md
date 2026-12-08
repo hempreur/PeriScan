@@ -52,6 +52,32 @@ PeriScan pilote le scanner intégré par l'**Intent API Honeywell**, sans biblio
 
 Dans **Paramètres → Lecteur de codes-barres**, trois modes : Automatique (scanner intégré s'il est détecté), Scanner intégré, Caméra uniquement. Les lecteurs en « mode clavier » (lecteur Bluetooth HID, scanner Honeywell non réclamé) sont aussi acceptés : un code tapé très vite et terminé par Entrée est reconnu comme un scan.
 
+## Bases de référence produits (Open Food Facts, GS1, magasin)
+
+Quand un code-barres scanné n'est pas encore dans la base produits, PeriScan propose le nom du produit
+à partir des **bases de référence** (Paramètres → Bases de référence produits). Un même code-barres
+n'est conservé qu'une fois, selon la priorité : **fichier du magasin > fichier GS1 > autre référentiel >
+Open Food Facts (pack) > Open Food Facts (recherche en ligne)**. Les codes UPC-A (12 chiffres) et GTIN-14
+sont ramenés à l'EAN-13 pour éviter les doublons.
+
+- **Pack Open Food Facts France – produits frais** : construit chaque mois par GitHub Actions
+  (`.github/workflows/reference-data.yml`, `scripts/build_off_pack.py`) à partir de l'export complet
+  OFF, filtré sur les produits vendus en France et les catégories périssables, dédoublonné par code-barres.
+  Publié dans la release `reference-off` (≈ 4 Mo compressé, ≈ 224 000 produits en décembre 2026) avec un
+  `manifest.json` (empreinte SHA-256 vérifiée au téléchargement). Licence **ODbL 1.0**, © contributeurs
+  Open Food Facts.
+- **Recherche en ligne** (désactivable) : un code introuvable sur le téléphone est demandé à l'API
+  Open Food Facts (délai 4 s) puis mis en cache. Sans réseau, l'application fonctionne normalement.
+- **Import de fichiers CSV** (porte ouverte pour les données du magasin) : export de caisse, de la
+  centrale ou d'Excel (« CSV UTF-8 » ou « CSV séparateur point-virgule »). Séparateur (`;` `,` tabulation
+  `|`) et encodage (UTF-8 / Windows-1252) détectés ; colonnes reconnues automatiquement (EAN/GTIN,
+  libellé/désignation, marque, contenance, prix, code article, rayon) et modifiables avant l'import.
+  - *Données du magasin* : alimentent la base de référence **et** créent ou complètent les fiches de la
+    base produits (même code-barres, sinon même code article ; le nom déjà saisi est conservé, le prix
+    est mis à jour).
+  - *Fichier GS1 / CodeOnline* : GS1 France réserve CodeOnline Food à ses adhérents (accès payant, pas
+    d'API publique). Un export obtenu par ce biais s'importe ici et passe avant Open Food Facts.
+
 ## Mode launcher (écran d'accueil)
 
 Dans **Paramètres → Mode launcher**, « ACTIVER LE MODE LAUNCHER » fait de PeriScan l'écran d'accueil du téléphone. Android demande de confirmer ce choix.

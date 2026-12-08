@@ -117,6 +117,50 @@ class CatalogRepository(
         return if (ocrText.isBlank()) emptyList() else match(ocrText)
     }
 
+    /** Ligne d'un fichier du magasin (export de caisse / centrale). */
+    data class StoreRow(
+        val barcode: String?,
+        val internalCode: String?,
+        val name: String?,
+        val priceCents: Long?,
+        val shelf: String?,
+    )
+
+    /**
+     * Charge les données du magasin dans la base produits, sans doublon : une fiche existante
+     * (même code-barres, sinon même code article) est complétée et son prix mis à jour ;
+     * sinon une fiche est créée. Le nom saisi ou corrigé en magasin est conservé.
+     * @return nombre de fiches créées et mises à jour.
+     */
+    suspend fun importStoreRows(rows: List<StoreRow>, onProgress: (Int) -> Unit = {}): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val all = getAll()
+        val byBarcode = all.filter { it.barcode != null }.associateBy { com.periscang20.app.ocr.Ean.normalize(it.barcode!!) }.toMutableMap()
+        val byCode = all.filter { it.internalCode != null }.associateBy { it.internalCode!!.uppercase() }.toMutableMap()
+        var created = 0; var updated = 0
+        rows.forEachIndexed { i, r ->
+            val bc = r.barcode?.let { com.periscang20.app.ocr.Ean.normalize(it) }?.takeIf { it.isNotEmpty() }
+            val code = r.internalCode?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+            val existing = bc?.let { byBarcode[it] } ?: code?.let { byCode[it] }
+            if (existing != null) {
+                val u = existing.copy(
+                    name = existing.name.ifBlank { r.name.orEmpty() },
+                    barcode = existing.barcode ?: bc,
+                    internalCode = existing.internalCode ?: code,
+                    priceCents = r.priceCents ?: existing.priceCents,
+                    shelf = existing.shelf ?: r.shelf?.trim()?.ifBlank { null },
+                )
+                if (u != existing) { update(u); updated++ }
+                bc?.let { byBarcode[it] = u }; code?.let { byCode[it] = u }
+            } else if (!r.name.isNullOrBlank() && (bc != null || code != null)) {
+                val item = add(r.name, "", r.shelf, DateType.DLC, null, barcode = bc, internalCode = code, priceCents = r.priceCents)
+                created++
+                bc?.let { byBarcode[it] = item }; code?.let { byCode[it] = item }
+            }
+            if (i % 200 == 0) onProgress(i)
+        }
+        created to updated
+    }
+
     /** Rapproche un texte OCR des fiches de la base. */
     suspend fun match(ocrText: String): List<CatalogMatch> = withContext(Dispatchers.Default) {
         CatalogMatcher.match(ocrText, getAll())

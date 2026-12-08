@@ -85,7 +85,7 @@ import com.periscang20.app.ui.common.appViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onReference: () -> Unit = {}) {
     val vm = appViewModel { c, _ -> SettingsViewModel(c) }
     val s by vm.settings.collectAsStateWithLifecycle()
     val b by vm.backup.collectAsStateWithLifecycle()
@@ -185,6 +185,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+
+            Section("Bases de référence produits", w) {
+                Text(
+                    "Open Food Facts (pack France – produits frais), fichiers du magasin ou GS1 : propose le nom d'un produit " +
+                        "à partir de son code-barres, sans doublon.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                FilledTonalButton(onClick = onReference, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Gérer les bases de référence")
                 }
             }
 
