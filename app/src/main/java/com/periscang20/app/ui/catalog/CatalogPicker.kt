@@ -34,7 +34,7 @@ fun filterCatalog(items: List<CatalogItem>, query: String): List<CatalogItem> {
     if (q.isEmpty()) return items
     val words = q.split(' ').filter { it.isNotBlank() }
     return items.filter { item ->
-        val hay = LabelAnalyzer.normalize(item.name + " " + item.shelf.orEmpty())
+        val hay = LabelAnalyzer.normalize(item.name + " " + item.shelf.orEmpty() + " " + item.barcode.orEmpty() + " " + item.internalCode.orEmpty())
         words.all { hay.contains(it) }
     }
 }

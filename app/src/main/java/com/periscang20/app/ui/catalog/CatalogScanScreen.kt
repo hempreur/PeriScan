@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Badge
@@ -85,6 +87,9 @@ fun CatalogScanScreen(onClose: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val count by vm.catalogCount.collectAsStateWithLifecycle()
     val autoDetect by vm.autoDetect.collectAsStateWithLifecycle()
+    val hardwareMode by vm.hardwareMode.collectAsStateWithLifecycle()
+    val container = com.periscang20.app.ui.common.appContainer()
+    LaunchedEffect(Unit) { container.scanner.scans.collect { vm.onHardwareBarcode(it.code) } }
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -123,21 +128,41 @@ fun CatalogScanScreen(onClose: () -> Unit) {
             if (inValidation) {
                 CatalogValidation(vm, s)
             } else {
-                if (hasPermission) {
+                if (hardwareMode && !s.useCamera) {
+                    com.periscang20.app.ui.scan.ScannerWaitPane(
+                        title = "Appuyez sur la gâchette de scan",
+                        message = "Visez le code-barres de l'étiquette de prix à ajouter à la base.",
+                        counterText = "${s.sessionCount} étiquette(s) ajoutée(s) · $count dans la base",
+                        onCamera = { vm.setUseCamera(true) },
+                        onManual = vm::manualEntry,
+                        stopLabel = "TERMINER",
+                        onStop = onClose,
+                    )
+                } else if (hasPermission) {
                     CameraPane(
                         canCapture = s.phase == ScanPhase.CAMERA,
                         autoDetect = autoDetect,
                         liveCode = s.liveCode,
                         counterText = "${s.sessionCount} étiquette(s) ajoutée(s) · $count dans la base",
                         hint = "Scannez l'étiquette de prix du produit",
-                        stopLabel = "TERMINER",
+                        stopLabel = when {
+                            s.mergeIntoDraft -> "ANNULER LA PHOTO"
+                            hardwareMode -> "REVENIR AU SCANNER"
+                            else -> "TERMINER"
+                        },
                         autoCaptureEvents = vm.autoCapture,
                         onToggleAutoDetect = { vm.setAutoDetect(!autoDetect) },
                         onLiveBarcode = vm::onLiveBarcode,
                         onCaptured = vm::onCaptured,
                         onCaptureFailed = vm::onCaptureFailed,
                         onManual = vm::manualEntry,
-                        onStop = onClose,
+                        onStop = {
+                            when {
+                                s.mergeIntoDraft -> vm.cancelPhotoForDraft()
+                                hardwareMode -> vm.setUseCamera(false)
+                                else -> onClose()
+                            }
+                        },
                     )
                 } else {
                     PermissionPane(
@@ -225,6 +250,12 @@ private fun CatalogValidation(vm: CatalogScanViewModel, s: CatalogScanState) {
             keyboardActions = KeyboardActions(onNext = { vm.checkDuplicates(); focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
             modifier = w,
         )
+        if (!s.photographed) {
+            OutlinedButton(onClick = vm::photographLabelForDraft, modifier = w.heightIn(min = 52.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Filled.CameraAlt, null); Spacer(Modifier.width(8.dp))
+                Text(if (d.name.isBlank()) "PHOTOGRAPHIER L'ÉTIQUETTE (nom, prix)" else "Photographier l'étiquette", fontWeight = FontWeight.Bold)
+            }
+        }
         val otherNames = s.nameCandidates.filter { LabelAnalyzer.normalize(it).trim() != LabelAnalyzer.normalize(d.name).trim() }
         if (otherNames.isNotEmpty()) {
             Column(w) {

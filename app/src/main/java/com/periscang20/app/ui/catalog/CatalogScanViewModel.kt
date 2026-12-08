@@ -51,6 +51,12 @@ data class CatalogScanState(
     val saving: Boolean = false,
     val errorText: String? = null,
     val liveCode: String? = null,
+    /** Afficher la caméra même en mode scanner intégré. */
+    val useCamera: Boolean = false,
+    /** La prochaine photo complète la fiche en cours (nom, prix). */
+    val mergeIntoDraft: Boolean = false,
+    /** Une photo de l'étiquette a été prise pour cette fiche. */
+    val photographed: Boolean = false,
 )
 
 /**
@@ -116,12 +122,83 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
                 priceText = Prices.edit(label.priceCents),
                 unitPrice = label.unitPrice,
             )
-            val dups = duplicatesFor(draft)
+            val merge = _state.value.mergeIntoDraft
+            val old = _state.value.draft
+            val finalDraft = if (merge) {
+                if (old.photoPath != null && draft.photoPath != null) c.photoStore.delete(old.photoPath)
+                old.copy(
+                    name = old.name.ifBlank { draft.name },
+                    ocrText = draft.ocrText.ifBlank { old.ocrText },
+                    photoPath = draft.photoPath ?: old.photoPath,
+                    nameDetected = old.nameDetected || draft.nameDetected,
+                    barcode = old.barcode.ifBlank { draft.barcode },
+                    internalCode = old.internalCode.ifBlank { draft.internalCode },
+                    priceText = old.priceText.ifBlank { draft.priceText },
+                    unitPrice = old.unitPrice ?: draft.unitPrice,
+                )
+            } else draft
+            val dups = duplicatesFor(finalDraft)
             _state.update {
-                it.copy(phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, errorText = warning, nameCandidates = label.nameCandidates)
+                it.copy(
+                    phase = ScanPhase.VALIDATION, draft = finalDraft, duplicates = dups, errorText = warning,
+                    nameCandidates = label.nameCandidates, useCamera = false, mergeIntoDraft = false, photographed = true,
+                )
             }
             persist()
         }
+    }
+
+    /** Scanner intégré (gâchette) utilisé plutôt que la caméra. */
+    val hardwareMode: StateFlow<Boolean> = c.settings.settings.map { s ->
+        when (s.scannerMode) {
+            com.periscang20.app.scanner.ScannerMode.CAMERA -> false
+            com.periscang20.app.scanner.ScannerMode.HARDWARE -> true
+            com.periscang20.app.scanner.ScannerMode.AUTO -> c.scanner.isHoneywellAvailable
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /**
+     * Code lu à la gâchette : fiche existante → proposition de mise à jour ; nouveau code →
+     * fiche à compléter (photo de l'étiquette pour le nom et le prix, ou saisie).
+     */
+    fun onHardwareBarcode(code: String) {
+        val s = _state.value
+        if (s.phase == ScanPhase.PROCESSING || s.saving) return
+        if (s.phase == ScanPhase.VALIDATION) {
+            if (s.draft.barcode.isBlank()) {
+                updateDraft { it.copy(barcode = code) }
+                checkDuplicates()
+            } else if (s.draft.barcode != code) {
+                _messages.tryEmit("Ajoutez ou annulez la fiche en cours avant de scanner l'étiquette suivante.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            val draft = CatalogDraft(barcode = code, shelf = currentShelf)
+            val dups = duplicatesFor(draft)
+            _state.update {
+                it.copy(
+                    phase = ScanPhase.VALIDATION, draft = draft, duplicates = dups, nameCandidates = emptyList(), photographed = false,
+                    errorText = if (dups.isEmpty()) "Nouveau code : photographiez l'étiquette pour lire le nom et le prix, ou saisissez-les." else null,
+                    useCamera = false, mergeIntoDraft = false,
+                )
+            }
+            persist()
+        }
+    }
+
+    fun photographLabelForDraft() {
+        _state.update { it.copy(phase = ScanPhase.CAMERA, useCamera = true, mergeIntoDraft = true, errorText = null) }
+        persist()
+    }
+
+    fun setUseCamera(on: Boolean) {
+        _state.update { it.copy(useCamera = on, mergeIntoDraft = if (on) it.mergeIntoDraft else false) }
+    }
+
+    fun cancelPhotoForDraft() {
+        _state.update { it.copy(phase = ScanPhase.VALIDATION, useCamera = false, mergeIntoDraft = false) }
+        persist()
     }
 
     /** Doublons : même code-barres ou même code interne (certain), sinon nom très proche. */
@@ -178,7 +255,9 @@ class CatalogScanViewModel(private val c: AppContainer, private val handle: Save
 
     fun cancel() {
         _state.value.draft.photoPath?.let { c.photoStore.delete(it) }
-        _state.update { it.copy(phase = ScanPhase.CAMERA, draft = CatalogDraft(), duplicates = emptyList(), errorText = null) }
+        _state.update {
+            it.copy(phase = ScanPhase.CAMERA, draft = CatalogDraft(), duplicates = emptyList(), errorText = null, useCamera = false, mergeIntoDraft = false)
+        }
         persist()
     }
 

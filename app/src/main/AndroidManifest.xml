@@ -5,6 +5,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Scanner intégré des PDA Honeywell (Intent API de lecture des codes-barres). -->
+    <uses-permission android:name="com.honeywell.decode.permission.DECODE" />
+
+    <queries>
+        <package android:name="com.intermec.datacollectionservice" />
+    </queries>
 
     <application
         android:name=".PeriScanApplication"

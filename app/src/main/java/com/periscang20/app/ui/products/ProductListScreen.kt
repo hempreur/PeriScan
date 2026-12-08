@@ -88,6 +88,8 @@ fun ProductListScreen(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var dateMenu by remember { mutableStateOf(false) }
 
+    val container = com.periscang20.app.ui.common.appContainer()
+    LaunchedEffect(Unit) { container.scanner.scans.collect { vm.setQuery(it.code) } }
     LaunchedEffect(Unit) {
         vm.messages.collect { msg ->
             when (msg) {

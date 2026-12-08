@@ -35,6 +35,7 @@ fun PeriScanNavHost(homePresses: Flow<Unit> = emptyFlow(), kioskMode: Boolean = 
             BackHandler(enabled = kioskMode) {}
             DashboardScreen(
                 onScan = { nav.navigate(Routes.scan(it)) },
+                onScanCode = { id, code -> nav.navigate(Routes.scan(id, code)) },
                 onProducts = { nav.navigate(Routes.products(it)) },
                 onReport = { nav.navigate(Routes.report(it)) },
                 onHistory = { nav.navigate(Routes.INVENTORIES) },
@@ -96,7 +97,10 @@ fun PeriScanNavHost(homePresses: Flow<Unit> = emptyFlow(), kioskMode: Boolean = 
         }
         composable(
             Routes.SCAN,
-            arguments = listOf(navArgument(Routes.ARG_INVENTORY) { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument(Routes.ARG_INVENTORY) { type = NavType.StringType },
+                navArgument(Routes.ARG_CODE) { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
         ) {
             ScanScreen(onClose = back)
         }

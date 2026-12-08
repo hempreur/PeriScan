@@ -32,6 +32,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.NoPhotography
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -95,6 +98,10 @@ fun ScanScreen(onClose: () -> Unit) {
     val vm = appViewModel { c, h -> ScanViewModel(c, h) }
     val state by vm.state.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val hardwareMode by vm.hardwareMode.collectAsStateWithLifecycle()
+    val container = appContainer()
+    // Codes lus par la gâchette du PDA (ou un lecteur en mode clavier).
+    LaunchedEffect(Unit) { container.scanner.scans.collect { vm.onHardwareBarcode(it.code) } }
     val today by appContainer().today.collectAsState()
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
@@ -158,21 +165,42 @@ fun ScanScreen(onClose: () -> Unit) {
             when (state.phase) {
                 ScanPhase.VALIDATION -> ValidationPanel(state, today, settings.reuseLastDlc, vm)
                 else -> {
-                    if (hasPermission) {
+                    if (hardwareMode && !state.useCamera) {
+                        ScannerWaitPane(
+                            title = "Appuyez sur la gâchette de scan",
+                            message = "Visez le code-barres de l'étiquette de prix du produit.",
+                            counterText = "${state.sessionCount} enregistré(s) · prochain scan n°${state.nextScanOrder}",
+                            onCamera = { vm.setUseCamera(true) },
+                            onManual = vm::manualEntry,
+                            stopLabel = if (state.rapidMode) "ARRÊTER LE SCAN RAPIDE" else null,
+                            onStop = onClose,
+                        )
+                    } else if (hasPermission) {
                         CameraPane(
                             canCapture = state.phase == ScanPhase.CAMERA,
                             autoDetect = settings.autoDetect,
                             liveCode = state.liveCode,
                             counterText = "${state.sessionCount} enregistré(s) · prochain scan n°${state.nextScanOrder}",
                             hint = "Placez l'étiquette de prix dans le cadre",
-                            stopLabel = if (state.rapidMode) "ARRÊTER LE SCAN RAPIDE" else null,
+                            stopLabel = when {
+                                state.mergeIntoDraft -> "ANNULER LA PHOTO"
+                                hardwareMode -> "REVENIR AU SCANNER"
+                                state.rapidMode -> "ARRÊTER LE SCAN RAPIDE"
+                                else -> null
+                            },
                             autoCaptureEvents = vm.autoCapture,
                             onToggleAutoDetect = { vm.setAutoDetect(!settings.autoDetect) },
                             onLiveBarcode = vm::onLiveBarcode,
                             onCaptured = vm::onCaptured,
                             onCaptureFailed = vm::onCaptureFailed,
                             onManual = vm::manualEntry,
-                            onStop = onClose,
+                            onStop = {
+                                when {
+                                    state.mergeIntoDraft -> vm.cancelPhotoForDraft()
+                                    hardwareMode -> vm.setUseCamera(false)
+                                    else -> onClose()
+                                }
+                            },
                         )
                     } else {
                         PermissionPane(
@@ -391,5 +419,51 @@ fun PermissionPane(permanentlyDenied: Boolean, onRequest: () -> Unit, onOpenSett
             OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Ouvrir les paramètres Android") }
         }
         OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text("Saisir le produit manuellement") }
+    }
+}
+
+/**
+ * Écran d'attente du scanner intégré : l'utilisateur appuie sur la gâchette du PDA et vise
+ * l'étiquette de prix. La caméra reste disponible pour photographier une étiquette.
+ */
+@Composable
+fun ScannerWaitPane(
+    title: String,
+    message: String,
+    counterText: String,
+    onCamera: () -> Unit,
+    onManual: () -> Unit,
+    stopLabel: String?,
+    onStop: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(132.dp).background(BrandColors.Primary.copy(alpha = 0.10f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.QrCodeScanner, null, tint = BrandColors.Primary, modifier = Modifier.size(72.dp))
+        }
+        Spacer(Modifier.size(20.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.size(6.dp))
+        Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(14.dp))
+        Text(counterText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = BrandColors.GreenDark)
+        Spacer(Modifier.size(24.dp))
+        OutlinedButton(onClick = onCamera, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Filled.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Photographier une étiquette")
+        }
+        Spacer(Modifier.size(8.dp))
+        OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(8.dp)); Text("Saisie manuelle")
+        }
+        if (stopLabel != null) {
+            Spacer(Modifier.size(8.dp))
+            TextButton(onClick = onStop) { Text(stopLabel, fontWeight = FontWeight.Bold) }
+        }
     }
 }

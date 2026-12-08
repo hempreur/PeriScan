@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AssistChip
@@ -172,6 +173,13 @@ fun ValidationPanel(
             }
         }
 
+        // Étiquette pas encore photographiée (scan à la gâchette) : photo pour lire nom et prix.
+        if (label == null) {
+            OutlinedButton(onClick = vm::photographLabelForDraft, modifier = w.heightIn(min = 52.dp)) {
+                Icon(Icons.Filled.CameraAlt, null); Spacer(Modifier.width(8.dp))
+                Text(if (d.name.isBlank()) "PHOTOGRAPHIER L'ÉTIQUETTE (nom, prix)" else "Photographier l'étiquette", fontWeight = FontWeight.Bold)
+            }
+        }
         val otherNames = label?.nameCandidates.orEmpty()
             .filter { LabelAnalyzer.normalize(it).trim() != LabelAnalyzer.normalize(d.name).trim() }
         if (otherNames.isNotEmpty()) {

@@ -188,6 +188,36 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            Section("Lecteur de codes-barres", w) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (vm.honeywellAvailable) Icons.Filled.CheckCircle else Icons.Filled.Info, null,
+                        tint = if (vm.honeywellAvailable) BrandColors.GreenDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (vm.honeywellAvailable) "Scanner intégré Honeywell détecté : la gâchette lit les étiquettes."
+                        else "Aucun scanner intégré détecté : la caméra lit les étiquettes.",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.periscang20.app.scanner.ScannerMode.entries.forEach { m ->
+                        FilterChip(selected = s.scannerMode == m, onClick = { vm.setScannerMode(m) }, label = { Text(m.label, maxLines = 1) })
+                    }
+                }
+                Text(
+                    "Automatique : scanner intégré s'il existe, sinon caméra. Dans les deux cas, la caméra reste disponible " +
+                        "pour photographier une étiquette (lecture du nom et du prix).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SwitchRow(
+                    "Lecteurs en mode clavier",
+                    "Accepte les codes « tapés » par un lecteur Bluetooth ou un scanner en mode clavier.",
+                    s.keyboardWedge, vm::setKeyboardWedge,
+                )
+            }
+
             Section("Mode launcher (écran d'accueil)", w) {
                 KioskSection(vm, s.kioskMode, s.hideSystemBars, s.kioskPinHash != null)
             }

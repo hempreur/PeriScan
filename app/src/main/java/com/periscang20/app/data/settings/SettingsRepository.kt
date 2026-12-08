@@ -40,6 +40,10 @@ data class AppSettings(
     val hideSystemBars: Boolean = true,
     /** Empreinte du code de sortie du mode launcher (null = pas de code). */
     val kioskPinHash: String? = null,
+    /** Lecture des codes-barres : automatique (scanner intégré si présent), scanner, caméra. */
+    val scannerMode: com.periscang20.app.scanner.ScannerMode = com.periscang20.app.scanner.ScannerMode.AUTO,
+    /** Capturer les lecteurs en mode clavier (lecteur Bluetooth, scanner non réclamé). */
+    val keyboardWedge: Boolean = true,
 )
 
 private const val USER_SEPARATOR = '\u001F'
@@ -69,6 +73,8 @@ class SettingsRepository(context: Context) {
         val kioskMode = booleanPreferencesKey("kiosk_mode")
         val hideSystemBars = booleanPreferencesKey("hide_system_bars")
         val kioskPin = stringPreferencesKey("kiosk_pin_hash")
+        val scannerMode = stringPreferencesKey("scanner_mode")
+        val keyboardWedge = booleanPreferencesKey("keyboard_wedge")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -92,6 +98,8 @@ class SettingsRepository(context: Context) {
                 kioskMode = p[Keys.kioskMode] ?: d.kioskMode,
                 hideSystemBars = p[Keys.hideSystemBars] ?: d.hideSystemBars,
                 kioskPinHash = p[Keys.kioskPin],
+                scannerMode = p[Keys.scannerMode]?.let { runCatching { com.periscang20.app.scanner.ScannerMode.valueOf(it) }.getOrNull() } ?: d.scannerMode,
+                keyboardWedge = p[Keys.keyboardWedge] ?: d.keyboardWedge,
             )
         }
 
@@ -137,6 +145,8 @@ class SettingsRepository(context: Context) {
     suspend fun setReuseLastDlc(v: Boolean) = store.edit { it[Keys.reuseLastDlc] = v }
     suspend fun setThemeMode(v: ThemeMode) = store.edit { it[Keys.themeMode] = v.name }
     suspend fun setLargeText(v: Boolean) = store.edit { it[Keys.largeText] = v }
+    suspend fun setScannerMode(v: com.periscang20.app.scanner.ScannerMode) = store.edit { it[Keys.scannerMode] = v.name }
+    suspend fun setKeyboardWedge(v: Boolean) = store.edit { it[Keys.keyboardWedge] = v }
     suspend fun setKioskMode(v: Boolean) = store.edit { it[Keys.kioskMode] = v }
     suspend fun setHideSystemBars(v: Boolean) = store.edit { it[Keys.hideSystemBars] = v }
     suspend fun setKioskPinHash(v: String?) = store.edit { if (v == null) it.remove(Keys.kioskPin) else it[Keys.kioskPin] = v }

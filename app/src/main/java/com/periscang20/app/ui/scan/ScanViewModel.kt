@@ -13,6 +13,7 @@ import com.periscang20.app.ocr.CatalogMatcher
 import com.periscang20.app.ocr.ShelfLabel
 import com.periscang20.app.ocr.ShelfLabelAnalyzer
 import com.periscang20.app.ui.common.Prices
+import com.periscang20.app.scanner.ScannerMode
 import com.periscang20.app.domain.model.Inventory
 import com.periscang20.app.domain.model.NewProduct
 import com.periscang20.app.domain.model.Product
@@ -78,6 +79,10 @@ data class ScanUiState(
     val liveLines: Int = 0,
     /** Code-barres vu en direct par la caméra (détection automatique). */
     val liveCode: String? = null,
+    /** Afficher la caméra même si le scanner intégré est utilisé (photo d'étiquette). */
+    val useCamera: Boolean = false,
+    /** La prochaine photo complète le produit en cours (nom, prix) au lieu d'en créer un. */
+    val mergeIntoDraft: Boolean = false,
     val errorText: String? = null,
     /** Fiches de la base produits proches du texte OCR (meilleure en premier). */
     val matches: List<CatalogMatch> = emptyList(),
@@ -106,6 +111,15 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     val events: SharedFlow<ScanEvent> = _events.asSharedFlow()
     val autoCapture: Flow<Unit> = events.filter { it is ScanEvent.AutoCapture }.map { }
 
+    /** Scanner intégré (gâchette) utilisé plutôt que la caméra pour lire les étiquettes. */
+    val hardwareMode: StateFlow<Boolean> = c.settings.settings.map { s ->
+        when (s.scannerMode) {
+            ScannerMode.CAMERA -> false
+            ScannerMode.HARDWARE -> true
+            ScannerMode.AUTO -> c.scanner.isHoneywellAvailable
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** Base produits complète (pour le sélecteur « Choisir dans la base »). */
     val catalogItems: StateFlow<List<CatalogItem>> = c.catalog.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -128,6 +142,11 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 val m = c.catalog.match(_state.value.draft.ocrText)
                 _state.update { it.copy(matches = m) }
             }
+        }
+        // Code reçu à l'ouverture (scan depuis le tableau de bord).
+        handle.get<String>(Routes.ARG_CODE)?.takeIf { it.isNotBlank() && handle.get<Boolean>(KEY_CODE_DONE) != true }?.let { code ->
+            handle[KEY_CODE_DONE] = true
+            onHardwareBarcode(code)
         }
         if (!handle.contains(KEY_RAPID)) {
             viewModelScope.launch {
@@ -171,7 +190,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
             // Reconnaissance : code-barres, puis code interne, puis ressemblance du texte.
             val matches = try { c.catalog.recognize(label.barcode, label.internalCode, text) } catch (e: Exception) { emptyList() }
             val recognized = matches.firstOrNull { it.score >= CatalogMatcher.RECOGNIZED }?.item
-            val draft = ScanDraft(
+            val fresh = ScanDraft(
                 name = recognized?.name ?: label.name.orEmpty(),
                 ocrText = label.ocrText,
                 // Une étiquette de prix ne porte pas de DLC : la date est toujours choisie par l'utilisateur.
@@ -188,9 +207,98 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 priceText = Prices.edit(label.priceCents ?: recognized?.priceCents),
                 unitPrice = label.unitPrice ?: recognized?.unitPrice,
             )
-            _state.update { it.copy(phase = ScanPhase.VALIDATION, draft = draft, label = label, errorText = warning, matches = matches) }
+            val merge = _state.value.mergeIntoDraft
+            val draft = if (merge) mergeDrafts(_state.value.draft, fresh) else fresh
+            if (merge && fresh.photoPath != null && _state.value.draft.photoPath != null) c.photoStore.delete(_state.value.draft.photoPath!!)
+            _state.update {
+                it.copy(
+                    phase = ScanPhase.VALIDATION, draft = draft, label = label, errorText = warning,
+                    matches = if (merge && it.draft.catalogId != null) it.matches else matches,
+                    mergeIntoDraft = false, useCamera = false,
+                )
+            }
             persist()
         }
+    }
+
+    /** Complète le produit en cours avec la photo de l'étiquette : ce qui est déjà saisi est conservé. */
+    private fun mergeDrafts(old: ScanDraft, fresh: ScanDraft): ScanDraft {
+        val fromCatalog = old.catalogId == null && fresh.catalogId != null
+        return old.copy(
+            name = old.name.ifBlank { fresh.name },
+            ocrText = fresh.ocrText.ifBlank { old.ocrText },
+            photoPath = fresh.photoPath ?: old.photoPath,
+            barcode = old.barcode.ifBlank { fresh.barcode },
+            internalCode = old.internalCode.ifBlank { fresh.internalCode },
+            priceText = old.priceText.ifBlank { fresh.priceText },
+            unitPrice = old.unitPrice ?: fresh.unitPrice,
+            catalogId = old.catalogId ?: fresh.catalogId,
+            shelf = old.shelf.ifBlank { fresh.shelf },
+            addToCatalog = if (fromCatalog) false else old.addToCatalog,
+        )
+    }
+
+    /**
+     * Code lu par le scanner intégré (gâchette) ou un lecteur en mode clavier : le produit
+     * est reconnu dans la base par son code-barres et la validation s'ouvre directement.
+     */
+    fun onHardwareBarcode(code: String) {
+        val s = _state.value
+        if (s.phase == ScanPhase.PROCESSING || s.saving) return
+        if (s.phase == ScanPhase.VALIDATION) {
+            if (s.draft.barcode.isBlank()) {
+                viewModelScope.launch {
+                    val item = c.catalog.findByBarcode(code) ?: c.catalog.findByInternalCode(code)
+                    updateDraft { d -> d.copy(barcode = code) }
+                    if (item != null && s.draft.catalogId == null) chooseCatalogItem(item)
+                }
+            } else if (s.draft.barcode != code) {
+                _events.tryEmit(ScanEvent.Message("Validez ou annulez le produit en cours avant de scanner le suivant."))
+            }
+            return
+        }
+        viewModelScope.launch {
+            val item = c.catalog.findByBarcode(code) ?: c.catalog.findByInternalCode(code)
+            val draft = ScanDraft(
+                name = item?.name.orEmpty(),
+                scannedAt = Instant.now(),
+                dateType = item?.defaultDateType ?: DateType.DLC,
+                catalogId = item?.id,
+                shelf = item?.shelf.orEmpty(),
+                addToCatalog = item == null && settings.value.offerAddToCatalog,
+                barcode = code,
+                internalCode = item?.internalCode.orEmpty(),
+                priceText = Prices.edit(item?.priceCents),
+                unitPrice = item?.unitPrice,
+            )
+            _state.update {
+                it.copy(
+                    phase = ScanPhase.VALIDATION, draft = draft, label = null,
+                    matches = listOfNotNull(item?.let { i -> CatalogMatch(i, 1.0) }),
+                    errorText = if (item == null) "Code $code inconnu de la base : photographiez l'étiquette pour lire le nom et le prix, ou saisissez-les." else null,
+                    useCamera = false, mergeIntoDraft = false,
+                )
+            }
+            persist()
+        }
+    }
+
+    /** Ouvre la caméra pour photographier l'étiquette du produit en cours (nom, prix). */
+    fun photographLabelForDraft() {
+        _state.update { it.copy(phase = ScanPhase.CAMERA, useCamera = true, mergeIntoDraft = true, errorText = null) }
+        persist()
+    }
+
+    /** Bascule temporairement sur la caméra (mode scanner intégré). */
+    fun setUseCamera(on: Boolean) {
+        _state.update { it.copy(useCamera = on, mergeIntoDraft = if (on) it.mergeIntoDraft else false) }
+        persist()
+    }
+
+    /** Retour à la validation sans photo (photo annulée). */
+    fun cancelPhotoForDraft() {
+        _state.update { it.copy(phase = ScanPhase.VALIDATION, useCamera = false, mergeIntoDraft = false) }
+        persist()
     }
 
     fun onCaptureFailed(message: String) {
@@ -286,7 +394,9 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
     /** Annule le scan en cours (la photo temporaire est supprimée) et revient à la caméra. */
     fun cancelDraft() {
         _state.value.draft.photoPath?.let { c.photoStore.delete(it) }
-        _state.update { it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), label = null, errorText = null, matches = emptyList()) }
+        _state.update {
+            it.copy(phase = ScanPhase.CAMERA, draft = ScanDraft(), label = null, errorText = null, matches = emptyList(), useCamera = false, mergeIntoDraft = false)
+        }
         autoArmed = false
         persist()
     }
@@ -354,7 +464,7 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
                 _state.update {
                     it.copy(
                         saving = false, sessionCount = count, phase = ScanPhase.CAMERA, draft = ScanDraft(),
-                        label = null, errorText = null, matches = emptyList(),
+                        label = null, errorText = null, matches = emptyList(), useCamera = false, mergeIntoDraft = false,
                     )
                 }
                 autoArmed = false
@@ -411,6 +521,8 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         handle[KEY_CODE] = s.draft.internalCode
         handle[KEY_PRICE] = s.draft.priceText
         handle[KEY_UNIT_PRICE] = s.draft.unitPrice
+        handle[KEY_USE_CAMERA] = s.useCamera
+        handle[KEY_MERGE] = s.mergeIntoDraft
     }
 
     private fun restore(): ScanUiState {
@@ -439,6 +551,8 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
             draft = draft,
             label = if (phase == ScanPhase.VALIDATION && ocr.isNotBlank()) analyzer.analyze(ocr) else null,
             rapidMode = handle.get<Boolean>(KEY_RAPID) ?: true,
+            useCamera = handle.get<Boolean>(KEY_USE_CAMERA) ?: false,
+            mergeIntoDraft = handle.get<Boolean>(KEY_MERGE) ?: false,
             sessionCount = handle.get<Int>(KEY_COUNT) ?: 0,
         )
     }
@@ -465,6 +579,9 @@ class ScanViewModel(private val c: AppContainer, private val handle: SavedStateH
         private const val KEY_CODE = "draft_code"
         private const val KEY_PRICE = "draft_price"
         private const val KEY_UNIT_PRICE = "draft_unit_price"
+        private const val KEY_USE_CAMERA = "use_camera"
+        private const val KEY_MERGE = "merge_into_draft"
+        private const val KEY_CODE_DONE = "initial_code_done"
         const val CATALOG_PHOTO_FOLDER = "catalog"
     }
 }

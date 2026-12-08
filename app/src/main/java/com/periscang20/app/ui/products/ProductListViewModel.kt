@@ -66,6 +66,7 @@ class ProductListViewModel(private val c: AppContainer, handle: SavedStateHandle
             .map { ProductItem(it, ExpiryStatusCalculator.status(it, today, settings.nearDays)) }
             .filter { item ->
                 (q.isEmpty() || LabelAnalyzer.normalize(item.product.name).contains(q) ||
+                    item.product.barcode?.contains(q) == true || item.product.internalCode?.lowercase()?.contains(q) == true ||
                     LabelAnalyzer.normalize(item.product.comment.orEmpty()).contains(q)) &&
                     (f.date == null || item.product.expiryDate == f.date) &&
                     (f.statuses.isEmpty() || item.status in f.statuses) &&

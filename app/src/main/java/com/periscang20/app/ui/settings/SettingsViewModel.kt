@@ -59,6 +59,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         refreshKioskStatus()
     }
 
+    val honeywellAvailable: Boolean get() = c.scanner.isHoneywellAvailable
+    fun setScannerMode(v: com.periscang20.app.scanner.ScannerMode) = viewModelScope.launch { c.settings.setScannerMode(v) }
+    fun setKeyboardWedge(v: Boolean) = viewModelScope.launch { c.settings.setKeyboardWedge(v) }
+
     fun setHideSystemBars(v: Boolean) = viewModelScope.launch { c.settings.setHideSystemBars(v) }
 
     fun checkPin(pin: String): Boolean {

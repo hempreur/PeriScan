@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import com.periscang20.app.ui.common.appContainer
 @Composable
 fun DashboardScreen(
     onScan: (String) -> Unit,
+    onScanCode: (String, String) -> Unit,
     onProducts: (String) -> Unit,
     onReport: (String) -> Unit,
     onHistory: () -> Unit,
@@ -75,6 +77,20 @@ fun DashboardScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val today by appContainer().today.collectAsState()
     val catalogCount by vm.catalogCount.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val container = appContainer()
+    val currentState by androidx.compose.runtime.rememberUpdatedState(state)
+    // Un scan depuis le tableau de bord ouvre directement le contrôle de ce produit.
+    LaunchedEffect(Unit) {
+        container.scanner.scans.collect { input ->
+            val inv = currentState.inventory
+            when {
+                inv == null -> android.widget.Toast.makeText(context, "Créez d'abord un inventaire pour contrôler les DLC.", android.widget.Toast.LENGTH_LONG).show()
+                inv.isCompleted -> android.widget.Toast.makeText(context, "L'inventaire actif est terminé : rouvrez-le ou créez-en un.", android.widget.Toast.LENGTH_LONG).show()
+                else -> onScanCode(inv.id, input.code)
+            }
+        }
+    }
 
     Scaffold { padding ->
         if (state.loading) {

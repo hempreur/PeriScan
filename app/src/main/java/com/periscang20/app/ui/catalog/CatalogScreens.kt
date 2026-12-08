@@ -89,6 +89,8 @@ fun CatalogListScreen(
         if (uri != null) vm.exportCsv(context.contentResolver, uri)
     }
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val container = com.periscang20.app.ui.common.appContainer()
+    LaunchedEffect(Unit) { container.scanner.scans.collect { vm.setQuery(it.code) } }
 
     Scaffold(
         topBar = {
