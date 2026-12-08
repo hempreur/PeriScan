@@ -1,0 +1,48 @@
+name: Pack de référence Open Food Facts
+
+# Construit chaque mois le pack « Open Food Facts – France – produits frais » téléchargé par
+# PeriScanG20 (Paramètres → Bases de référence), et le publie dans la release « reference-off ».
+on:
+  schedule:
+    - cron: "17 3 2 * *"
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ "scripts/build_off_pack.py", ".github/workflows/reference-data.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Télécharger l'export Open Food Facts
+        run: |
+          df -h .
+          curl -L --fail --retry 3 -o off.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+          ls -la off.csv.gz
+      - name: Construire le pack
+        run: |
+          pip install duckdb==1.1.3
+          python scripts/build_off_pack.py off.csv.gz off-fr-frais.tsv.gz 2>&1 | tee pack.log
+      - name: Publier (release reference-off)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete reference-off -y --cleanup-tag || true
+          gh release create reference-off off-fr-frais.tsv.gz manifest.json \
+            --title "Pack de référence Open Food Facts (France, produits frais)" \
+            --notes "Données Open Food Facts (licence ODbL 1.0, © contributeurs Open Food Facts), filtrées : vendus en France, catégories périssables, un produit par code-barres."
+      - name: Journal
+        if: always()
+        run: |
+          mkdir -p /tmp/rl && cp pack.log manifest.json /tmp/rl/ 2>/dev/null || true
+          echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/rl/STATUS
+          cd /tmp/rl && git init -q -b ci-logs-reference && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -q -m log && git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-logs-reference
