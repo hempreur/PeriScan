@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.data.RepositoryTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-08T18:55:00" hostname="runnervm5g69j" time="0.518">
+  <properties/>
+  <testcase name="t12_delete_keepsOtherOrders_andNeverReusesNumbers" classname="com.periscang20.app.data.RepositoryTest" time="0.062"/>
+  <testcase name="t16_outOfPeriodDlc_isStoredUnchanged" classname="com.periscang20.app.data.RepositoryTest" time="0.061"/>
+  <testcase name="t03_t05_multipleProducts_scanOrderIsIncreasingPerInventory" classname="com.periscang20.app.data.RepositoryTest" time="0.067"/>
+  <testcase name="t10_t11_manualDlc_thenModification_resorts" classname="com.periscang20.app.data.RepositoryTest" time="0.045"/>
+  <testcase name="t13_dataPersistsAfterRestart" classname="com.periscang20.app.data.RepositoryTest" time="0.052"/>
+  <testcase name="t06_t07_sortedByDlcThenScanOrder_specExample" classname="com.periscang20.app.data.RepositoryTest" time="0.05"/>
+  <testcase name="t04_identicalProducts_areNeverMerged" classname="com.periscang20.app.data.RepositoryTest" time="0.04"/>
+  <testcase name="deleteInventory_cascadesToProducts" classname="com.periscang20.app.data.RepositoryTest" time="0.037"/>
+  <testcase name="t01_createInventory" classname="com.periscang20.app.data.RepositoryTest" time="0.029"/>
+  <testcase name="completedInventory_isLocked_untilReopened" classname="com.periscang20.app.data.RepositoryTest" time="0.034"/>
+  <testcase name="t02_updatePeriod_neverChangesDlc" classname="com.periscang20.app.data.RepositoryTest" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

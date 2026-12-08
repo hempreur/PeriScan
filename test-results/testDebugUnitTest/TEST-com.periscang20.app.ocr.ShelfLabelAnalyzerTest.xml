@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-08T18:55:01" hostname="runnervm5g69j" time="0.02">
+  <properties/>
+  <testcase name="codeKeywords" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.008"/>
+  <testcase name="priceWithEuroInTheMiddle" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <testcase name="pricesParseAndFormat" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.003"/>
+  <testcase name="noCode_noPrice_areNull" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <testcase name="promoDateLine_isNotTheName" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <testcase name="eanChecksum" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <testcase name="invalidPrintedNumber_isNotABarcode" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.0"/>
+  <testcase name="barcodeFromCamera_hasPriority" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <testcase name="fullShelfLabel" classname="com.periscang20.app.ocr.ShelfLabelAnalyzerTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

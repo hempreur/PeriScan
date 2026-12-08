@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.scanner.HardwareScannerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-08T18:55:01" hostname="runnervm5g69j" time="0.183">
+  <properties/>
+  <testcase name="claim_sendsHoneywellIntent_withDataIntentAction" classname="com.periscang20.app.scanner.HardwareScannerTest" time="0.053"/>
+  <testcase name="keyboardWedge_slowTypingOrShortInput_isNotACode" classname="com.periscang20.app.scanner.HardwareScannerTest" time="0.025"/>
+  <testcase name="barcodeBroadcast_isPublished" classname="com.periscang20.app.scanner.HardwareScannerTest" time="0.054"/>
+  <testcase name="keyboardWedge_fastKeysThenEnter_isACode" classname="com.periscang20.app.scanner.HardwareScannerTest" time="0.023"/>
+  <testcase name="noHoneywellService_claimDoesNothing" classname="com.periscang20.app.scanner.HardwareScannerTest" time="0.028"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Intent = Intent { act=com.honeywell.aidc.action.ACTION_CLAIM_SCANNER pkg=com.intermec.datacollectionservice (has extras) }; Matching wrappers: []
+Intent = Intent { act=com.honeywell.aidc.action.ACTION_RELEASE_SCANNER pkg=com.intermec.datacollectionservice }; Matching wrappers: []
+Intent = Intent { act=com.honeywell.aidc.action.ACTION_CLAIM_SCANNER pkg=com.intermec.datacollectionservice (has extras) }; Matching wrappers: []
+Intent = Intent { act=com.periscang20.app.action.BARCODE_DATA (has extras) }; Matching wrappers: [Wrapper[receiver=[com.periscang20.app.scanner.HardwareScanner$receiver$1@1dc22c68], context=[android.app.ContextImpl@1236f82b], intentFilter=[android.content.IntentFilter@6ec6c8a2]]]
+Intent = Intent { act=com.honeywell.aidc.action.ACTION_RELEASE_SCANNER pkg=com.intermec.datacollectionservice }; Matching wrappers: []
+]]></system-err>
+</testsuite>

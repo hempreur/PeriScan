@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.periscang20.app.backup.BackupTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-08T18:54:55" hostname="runnervm5g69j" time="4.665">
+  <properties/>
+  <testcase name="roundTrip_preservesEverything_includingOrderAndPhotos" classname="com.periscang20.app.backup.BackupTest" time="4.301"/>
+  <testcase name="validation_detectsDuplicateIdsAndInvalidDates" classname="com.periscang20.app.backup.BackupTest" time="0.042"/>
+  <testcase name="merge_skipsInventoriesAlreadyPresent_noDuplicateIds" classname="com.periscang20.app.backup.BackupTest" time="0.137"/>
+  <testcase name="futureSchemaVersion_isRejected" classname="com.periscang20.app.backup.BackupTest" time="0.034"/>
+  <testcase name="replace_overwritesExistingData" classname="com.periscang20.app.backup.BackupTest" time="0.08"/>
+  <testcase name="corruptedJson_isRejectedByChecksum_andNothingWritten" classname="com.periscang20.app.backup.BackupTest" time="0.07"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
