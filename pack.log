@@ -1,0 +1,12 @@
+colonnes disponibles : 211
+produits (France, frais, sans doublon) : 223740
+{
+  "source": "OPEN_FOOD_FACTS",
+  "label": "Open Food Facts – France – produits frais",
+  "license": "ODbL 1.0 – © contributeurs Open Food Facts",
+  "version": "2026-12-08",
+  "count": 223740,
+  "file": "off-fr-frais.tsv.gz",
+  "bytes": 4227016,
+  "sha256": "36afa986e8b773aefe4b3a0af52605fba69920b326ac2b23643a82b86e1b4be5"
+}
