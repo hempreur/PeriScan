@@ -40,6 +40,18 @@ La détection automatique déclenche la capture dès que le même code-barres es
 | Base produits | Fiches par rayon, recherche, reconnaissance floue tolérante aux erreurs OCR, détection des doublons, rattachement des scans (nombre de contrôles par fiche), export CSV. Suppression d'une fiche sans effet sur les contrôles déjà enregistrés |
 | Paramètres | Nom du service, nombre de jours pour une DLC proche, mode rapide, détection automatique, photos, dernière DLC, thème, grands caractères, sauvegardes, version |
 
+## PDA Honeywell (ScanPal EDA51, CT40, CT60…)
+
+PeriScan pilote le scanner intégré par l'**Intent API Honeywell**, sans bibliothèque externe et sans aucun réglage sur le PDA :
+
+- au premier plan, l'application réclame le scanner. Un appui sur la gâchette envoie le code lu directement à PeriScan ;
+- en arrière-plan (partage d'un PDF, réglages Android), le scanner est rendu aux autres applications ;
+- **contrôle des DLC** : un appui sur la gâchette devant l'étiquette de prix reconnaît le produit par son code-barres et ouvre directement la validation. Il ne reste qu'à choisir la DLC. Un scan depuis le tableau de bord ouvre aussi directement le contrôle du produit ;
+- **constitution de la base** : un appui sur la gâchette enregistre le code-barres. Pour un nouveau produit, « PHOTOGRAPHIER L'ÉTIQUETTE » lit le nom et le prix avec la caméra arrière ;
+- dans les listes (produits, base produits), un scan lance la recherche du code.
+
+Dans **Paramètres → Lecteur de codes-barres**, trois modes : Automatique (scanner intégré s'il est détecté), Scanner intégré, Caméra uniquement. Les lecteurs en « mode clavier » (lecteur Bluetooth HID, scanner Honeywell non réclamé) sont aussi acceptés : un code tapé très vite et terminé par Entrée est reconnu comme un scan.
+
 ## Mode launcher (écran d'accueil)
 
 Dans **Paramètres → Mode launcher**, « ACTIVER LE MODE LAUNCHER » fait de PeriScan l'écran d'accueil du téléphone. Android demande de confirmer ce choix.
