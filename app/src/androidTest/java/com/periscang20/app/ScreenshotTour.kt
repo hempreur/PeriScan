@@ -146,5 +146,24 @@ class ScreenshotTour {
         rule.onNodeWithContentDescription("Saisie manuelle").performSemanticsAction(SemanticsActions.OnClick)
         waitText("NOUVELLE FICHE PRODUIT")
         shot("12_nouvelle_fiche")
+        rule.onNodeWithContentDescription("Retour").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("Quitter", substring = true)
+        rule.onNodeWithText("Quitter").performSemanticsAction(SemanticsActions.OnClick)
+
+        // PDA Honeywell : mode scanner intégré, code reçu de la gâchette depuis le tableau de bord.
+        runBlocking { c.settings.setScannerMode(com.periscang20.app.scanner.ScannerMode.HARDWARE) }
+        waitText("SCANNER UN PRODUIT")
+        rule.onNode(hasScrollAction()).performScrollToIndex(0)
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("SCANNER UN PRODUIT"))
+        rule.onNodeWithText("SCANNER UN PRODUIT").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("Appuyez sur la gâchette de scan")
+        shot("13_attente_gachette")
+        val jambon = runBlocking { c.catalog.getAll().first { it.name.startsWith("Jambon") } }
+        runBlocking { c.catalog.update(jambon.copy(barcode = "3270190207924", priceCents = 289)) }
+        c.scanner.publish(com.periscang20.app.scanner.ScanInput("3270190207924", com.periscang20.app.scanner.ScanInput.Source.HONEYWELL))
+        waitText("VALIDATION")
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Reconnu", substring = true)).fetchSemanticsNodes().isNotEmpty() ||
+            rule.onAllNodes(hasText("Produit de la base", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        shot("14_scan_gachette_reconnu")
     }
 }

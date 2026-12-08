@@ -20,13 +20,15 @@ class KeyboardWedgeCapture(private val onCode: (String) -> Unit) {
     /** Retourne true si l'évènement a été consommé (il ne doit pas atteindre l'interface). */
     fun handle(event: KeyEvent): Boolean {
         if (!isPhysicalKeyboard(event)) return false
-        val now = SystemClock.uptimeMillis()
-        if (event.action != KeyEvent.ACTION_DOWN) {
-            return buffer.isNotEmpty() || event.keyCode == KeyEvent.KEYCODE_ENTER
-        }
+        return process(event.action == KeyEvent.ACTION_DOWN, event.keyCode, event.unicodeChar, SystemClock.uptimeMillis())
+    }
+
+    /** Logique de capture, indépendante d'Android (testable). */
+    fun process(down: Boolean, keyCode: Int, unicodeChar: Int, now: Long): Boolean {
+        if (!down) return buffer.isNotEmpty() || keyCode == KeyEvent.KEYCODE_ENTER
         if (buffer.isNotEmpty() && now - lastKeyAt > MAX_GAP_MS) buffer.clear()
         lastKeyAt = now
-        when (event.keyCode) {
+        when (keyCode) {
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_TAB -> {
                 val code = buffer.toString().trim()
                 buffer.clear()
@@ -34,9 +36,8 @@ class KeyboardWedgeCapture(private val onCode: (String) -> Unit) {
                 return false
             }
         }
-        val ch = event.unicodeChar
-        if (ch <= 0 || Character.isISOControl(ch)) return buffer.isNotEmpty()
-        buffer.append(ch.toChar())
+        if (unicodeChar <= 0 || Character.isISOControl(unicodeChar)) return buffer.isNotEmpty()
+        buffer.append(unicodeChar.toChar())
         return true
     }
 
