@@ -129,7 +129,7 @@ class ScreenshotTour {
         rule.onNodeWithContentDescription("Paramètres").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Paramètres")
         shot("09_parametres")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Gérer les bases de référence"))
+        rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Gérer les bases de référence"))).performScrollToNode(hasText("Gérer les bases de référence"))
         rule.onNodeWithText("Gérer les bases de référence").performSemanticsAction(SemanticsActions.OnClick)
         waitText("TÉLÉCHARGER LE PACK")
         shot("15_bases_reference")
